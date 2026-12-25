@@ -38,6 +38,9 @@ const (
 // tryGap is the least time from one try to the next; a test makes it 0.
 var tryGap = 50 * time.Millisecond
 
+// retryPause is the least time from one try of the smallest size to the next.
+const retryPause = 100 * time.Millisecond
+
 // Round sends one probe of each size at once, in that order, and returns the largest size
 // answered within timeout, or 0. It may return early once the largest is answered.
 type Round func(ctx context.Context, sizes []int, timeout time.Duration) int
@@ -58,6 +61,13 @@ func Search(ctx context.Context, smallest, configured int, before func(first boo
 		sent := time.Now()
 		answered = round(ctx, []int{smallest}, maxTimeout)
 		timeout = min(maxTimeout, max(minTimeout, 4*time.Since(sent)))
+		if wait := retryPause - time.Since(sent); answered == 0 && wait > 0 {
+			// the probe did not go out (no peer carries its address), and the round ended at once
+			select {
+			case <-ctx.Done():
+			case <-time.After(wait):
+			}
+		}
 	}
 	if answered == 0 || ctx.Err() != nil {
 		return 0

@@ -107,3 +107,15 @@ func TestSearchNoAnswer(t *testing.T) {
 		t.Fatalf("a path that stopped answering: found %d", got)
 	}
 }
+
+// A round that cannot send its probe ends at once: a server whose peers do not carry the target's address ran one
+// after the other for 15 seconds, on a whole CPU core.
+func TestH_SearchPausesWhenNothingIsSent(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 350*time.Millisecond)
+	defer cancel()
+	rounds := 0
+	Search(ctx, MinIPv4, 1420, nil, func(context.Context, []int, time.Duration) int { rounds++; return 0 })
+	if rounds > 4 {
+		t.Fatal(rounds, " rounds in 350 ms")
+	}
+}
