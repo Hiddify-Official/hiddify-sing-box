@@ -389,7 +389,8 @@ func outboundDependencies(content []byte) []string {
 		}
 	}
 	walk(value)
-	return append(dependencies, stringList(content, "outbounds")...)
+	fields, _ := value.(map[string]any)
+	return append(dependencies, stringsOf(fields["outbounds"])...)
 }
 
 // referenceTag is the tag of an outbound reference: a tag, or an object with one and parameters.
@@ -407,7 +408,12 @@ func stringList(content []byte, key string) []string {
 	if json.Unmarshal(content, &fields) != nil {
 		return nil
 	}
-	values, _ := fields[key].([]any)
+	return stringsOf(fields[key])
+}
+
+// stringsOf returns the strings of a decoded JSON list.
+func stringsOf(field any) []string {
+	values, _ := field.([]any)
 	var list []string
 	for _, value := range values {
 		if tag := referenceTag(value); tag != "" {
