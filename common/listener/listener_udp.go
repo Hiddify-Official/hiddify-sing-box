@@ -70,7 +70,7 @@ func (l *Listener) ListenUDPWithConfig(listenConfig net.ListenConfig) (net.Packe
 		followInterface(l.udpConn)
 	}
 	l.logger.Info("udp server started at ", udpConn.LocalAddr())
-	return udpConn, err
+	return l.hMask(udpConn) //H
 }
 
 func (l *Listener) ListenPacket(listenConfig net.ListenConfig, ctx context.Context, network string, address string) (net.PacketConn, error) {

@@ -83,6 +83,11 @@ type tcpmaskBuildable interface {
 	BuildTcpmask() (internet.TCPMask, error)
 }
 
+// udpmaskBuildable is that of a UDP mask (mend).
+type udpmaskBuildable interface {
+	BuildUdpmask() (internet.UDPMask, error)
+}
+
 // newMaskConfig mirrors Xray's tcpmaskLoader / udpmaskLoader; it returns a buildable or a
 // tcpmaskBuildable.
 func newMaskConfig(maskType string, tcp bool) any {
@@ -112,6 +117,8 @@ func newMaskConfig(maskType string, tcp bool) any {
 	switch maskType {
 	case "header-custom":
 		return new(HeaderCustomUDP)
+	case "mend":
+		return new(MendMask)
 	case "mkcp-legacy":
 		return new(MkcpLegacy)
 	case "noise":
@@ -150,6 +157,8 @@ func buildMask(item option.FinalMaskItem, tcp bool) (any, error) {
 	switch config := config.(type) {
 	case tcpmaskBuildable:
 		return config.BuildTcpmask()
+	case udpmaskBuildable:
+		return config.BuildUdpmask()
 	case buildable:
 		return config.Build()
 	}
