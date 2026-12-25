@@ -102,6 +102,17 @@ connects right after enrolment.
   again (at most every 10 minutes) and moves to another tunnel that answers. `server` and
   `server_port` apply to the WireGuard peer only. Until it has chosen, the display type is
   `WARP · Auto`, with ` 🔍 Searching...` during the race.
+  Without a `masque` block, its MASQUE connects as an Aether link does: eight server names in turn, the
+  opener, and the data check.
+
+**Data, not only the handshake.** Some networks let the WireGuard handshake through and drop all that follows.
+So after the handshake the tunnel downloads 100 KB from Cloudflare by plain HTTP, and only then is it ready
+(MASQUE has its own `data_check`). When nothing comes in for 6 seconds, or the download stalls, `auto` goes on
+to another tunnel and does not take this one first at the next start; with one mode, the scanner looks for
+another endpoint and noise, up to 6 times. A server that refuses or sends less counts as data. A tunnel through
+which much goes out and nothing comes in for a minute is checked again. When no tunnel carries data, `auto`
+starts over after 5 seconds, and waits longer each time, up to 5 minutes. A `wg` or `awg` endpoint without the
+scanner has nothing to move to and is not checked.
 
 Without `mode`, `awg` and `masque` together are a config error. When the first start fails
 (AmneziaWG fails at once when its detour does not work yet), it is tried again in the same way as

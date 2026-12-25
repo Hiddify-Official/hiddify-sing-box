@@ -77,6 +77,9 @@ type WARPEndpoint struct {
 	discarded     atomic.Bool   // H: the candidate is not used
 	linkRefused   atomic.Bool   // H: Cloudflare refused masque.device, see h_link_device.go
 	starting      atomic.Bool   // H: a start is on its way to the tunnel, see Status
+	unconfirmed   atomic.Bool   // H: no data came through the tunnel yet, see h_data_check.go
+	fruitless     atomic.Int32  // H: how often auto mode started over in a row
+	withoutData   withoutData   // H: see h_data_check.go
 	registerWith  hRegister     // H: tests: instead of the WARP API
 
 	peerPlan  *peerPlan                                         // H: how the profile's peer is reached, see h_peer_plan.go; guarded by mtx
@@ -224,7 +227,10 @@ func (w *WARPEndpoint) status() adapter.Status { //H
 		if inner == nil {
 			return adapter.StatusConnecting
 		}
-		return inner.Status()
+		if status := inner.Status(); status != adapter.StatusReady || !w.unconfirmed.Load() {
+			return status
+		}
+		return adapter.StatusConnecting
 	}
 	if w.scanStatus.IsScanning() {
 		return adapter.StatusSearching
@@ -232,7 +238,7 @@ func (w *WARPEndpoint) status() adapter.Status { //H
 	if inner == nil {
 		return adapter.StatusConnecting
 	}
-	return w.tracker.Status(handshakeFresh(inner))
+	return w.tracker.Status(handshakeFresh(inner) && !w.unconfirmed.Load())
 }
 
 // fail logs err, after which the endpoint shows as failed: it cannot work as configured. //H

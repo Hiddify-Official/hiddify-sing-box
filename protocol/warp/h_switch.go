@@ -176,6 +176,7 @@ func (w *WARPEndpoint) adopt(candidate *WARPEndpoint) error {
 	if mode := candidate.activeMode(); w.mode == modeAuto {
 		w.active.Store(mode)
 	}
+	w.unconfirmed.Store(false) // it is moved to once it is ready
 	if failover != nil && failover.current.IsValid() {
 		w.scanStatus.Found(failover.current)
 	}
@@ -211,5 +212,5 @@ func (w *WARPEndpoint) runChecks(session *warpSession) {
 		}
 		go w.rotatePorts(done, config, peerAddr, ports, current)
 	}
-	go w.watchHealth(done)
+	go w.watchHealth(session)
 }

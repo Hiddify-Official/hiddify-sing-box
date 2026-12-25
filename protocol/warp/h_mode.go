@@ -44,6 +44,8 @@ const (
 	// handshake does not make a tunnel that carries traffic, so a tunnel that does not connect
 	// is left for the next.
 	autoConfirmWait = 20 * time.Second
+	// masqueConfirmWait: MASQUE tries several server names and endpoints, and checks each for data itself.
+	masqueConfirmWait = time.Minute
 )
 
 // warpMode returns the tunnel of options: mode, or without it the masque or awg block. awg and auto
@@ -195,6 +197,7 @@ func (w *WARPEndpoint) start() {
 		<-previous.finished
 	}
 	mode := w.mode
+	w.unconfirmed.Store(mode == modeAuto || mode != modeMASQUE && w.scannerEnabled())
 	if mode == modeAuto {
 		w.selecting.Store(true)
 		mode = w.chooseMode(session)
@@ -218,7 +221,9 @@ func (w *WARPEndpoint) start() {
 		w.followDetourMoves(done)
 	}
 	if w.mode == modeAuto {
-		go w.confirmAuto(done, mode)
+		go w.confirmAuto(session, mode)
+	} else if mode != modeMASQUE && w.scannerEnabled() {
+		go w.confirmEndpoint(session, mode)
 	}
 	if mode == modeMASQUE {
 		w.connectMASQUE(session, profile)
@@ -236,29 +241,63 @@ func (w *WARPEndpoint) start() {
 	}
 }
 
-// confirmAuto leaves the tunnel auto mode chose when it does not connect within
-// autoConfirmWait: the race runs again without it. Either way the tunnel is rated (see
-// h_tunnel_rating.go).
-func (w *WARPEndpoint) confirmAuto(done <-chan struct{}, mode string) {
-	select {
-	case <-done:
-		return
-	case <-time.After(autoConfirmWait):
+// confirmAuto leaves the tunnel auto mode chose when it does not connect within autoConfirmWait, or
+// connects and carries no data (see h_data_check.go): the race runs again without it. Either way the
+// tunnel is rated (see h_tunnel_rating.go).
+func (w *WARPEndpoint) confirmAuto(session *warpSession, mode string) {
+	wait := autoConfirmWait
+	if mode == modeMASQUE {
+		wait = masqueConfirmWait
 	}
-	if adapter.IsReady(w) {
-		w.tunnelConnected(mode)
-		w.rememberTunnel(mode)
+	inner := w.awaitTunnel(session.done, mode, wait)
+	if ended(session.done) {
 		return
+	}
+	problem := "did not connect"
+	if inner != nil {
+		var err error
+		if mode != modeMASQUE || w.options.MASQUE != nil && (w.options.MASQUE.DataCheck == nil || !w.options.MASQUE.DataCheck.Enabled) {
+			err = checkData(session.ctx, inner)
+		}
+		if ended(session.done) {
+			return
+		}
+		if err == nil || w.paused() {
+			w.unconfirmed.Store(false)
+			if err == nil {
+				w.fruitless.Store(0)
+				w.withoutData.clear()
+				w.tunnelConnected(mode)
+				w.rememberTunnel(mode)
+			}
+			return
+		}
+		problem = "connected, but " + err.Error()
 	}
 	if !w.detourReady() { // nothing gets through a detour that is down: no tunnel is to blame
 		w.restart("auto mode: the detour is not ready")
 		return
 	}
+	w.leaveTunnel(session, mode, problem)
+}
+
+// leaveTunnel starts auto mode again without mode.
+func (w *WARPEndpoint) leaveTunnel(session *warpSession, mode string, problem string) {
 	if !w.paused() { // a paused device connects nothing: no tunnel is to blame
 		w.tunnelsFailed(mode)
+		w.mtx.Lock()
+		failover := session.failover
+		w.mtx.Unlock()
+		if failover != nil && failover.access.TryLock() {
+			w.endpointFailed(failover)
+			failover.access.Unlock()
+		}
+		if w.scannerEnabled() {
+			w.scanStore().ForgetWay(autoWayKey)
+		}
 	}
 	w.failedModes.Store(mode, struct{}{})
-	w.restart("auto mode: " + mode + " did not connect")
+	w.restart("auto mode: " + mode + " " + problem)
 }
 
 // clearFailedModes forgets the tunnels that did not connect: on a new path or network they may.
@@ -408,10 +447,14 @@ func (w *WARPEndpoint) currentProfile() *warpProfile {
 
 // watchHealth checks the endpoint while it is not connected: its device may no longer be
 // usable (then a usable or new one replaces it), and in auto mode another tunnel may answer.
-func (w *WARPEndpoint) watchHealth(done <-chan struct{}) {
+func (w *WARPEndpoint) watchHealth(session *warpSession) {
+	done := session.done
 	ticker := time.NewTicker(healthInterval)
 	defer ticker.Stop()
-	var notReadySince, lastCheck time.Time
+	var (
+		notReadySince, lastCheck time.Time
+		silence                  cutOff
+	)
 	for {
 		select {
 		case <-done:
@@ -421,6 +464,16 @@ func (w *WARPEndpoint) watchHealth(done <-chan struct{}) {
 		now := time.Now()
 		if adapter.IsReady(w) {
 			notReadySince = time.Time{}
+			if w.mode != modeAuto && !w.scannerEnabled() {
+				continue // there is nothing to move to
+			}
+			if err := silence.check(session.ctx, w); err != nil {
+				if w.mode == modeAuto {
+					w.leaveTunnel(session, w.activeMode(), "stopped carrying data: "+err.Error())
+					return
+				}
+				w.confirmEndpoint(session, w.activeMode())
+			}
 			continue
 		}
 		if notReadySince.IsZero() {
@@ -516,9 +569,24 @@ func (w *WARPEndpoint) chooseMode(session *warpSession) string {
 		return mode
 	}
 	w.clearFailedModes() // each was tried: start over
+	if !w.waitRaceAgain(done) {
+		return ""
+	}
 	mode := w.orderTunnels(modes)[0]
 	w.logger.WarnContext(w.ctx, "WARP auto mode: no tunnel connected, starting over with ", mode)
 	return mode
+}
+
+// waitRaceAgain waits before auto mode starts over, longer each time no tunnel carried data: on a network
+// that lets none through, it would register, scan and connect without end.
+func (w *WARPEndpoint) waitRaceAgain(done <-chan struct{}) bool {
+	wait := raceAgainAfter << min(w.fruitless.Add(1)-1, 10)
+	select {
+	case <-done:
+		return false
+	case <-time.After(min(wait, raceAgainMost)):
+		return true
+	}
 }
 
 // tunnelRace is the outcome of raceModes: the handshake time of each tunnel that answered, and

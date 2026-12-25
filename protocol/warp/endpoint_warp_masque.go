@@ -116,10 +116,23 @@ func registerMASQUE(ctx context.Context, self string, profile *option.WARPProfil
 	return config, err
 }
 
+// autoMASQUE is how auto mode connects over MASQUE: as an Aether link does, which gets through where WARP's own
+// server name does not. A leg that carries no data goes on to the next endpoint and name.
+func autoMASQUE() option.MASQUEConnectOptions {
+	return option.MASQUEConnectOptions{
+		ServerNames: []string{
+			"www.cloudflare.com", "cdnjs.cloudflare.com", "imagedelivery.net", "static.cloudflareinsights.com",
+			"developers.cloudflare.com", "blog.cloudflare.com", "speed.cloudflare.com", "dash.cloudflare.com",
+		},
+		Opener:    "auto",
+		DataCheck: &option.MASQUEDataCheckOptions{Enabled: true},
+	}
+}
+
 // masqueOptions are the settings of the MASQUE tunnel, from the warp endpoint's.
 func masqueOptions(options option.WARPEndpointOptions) option.MASQUEOutboundOptions {
 	if options.MASQUE == nil { // auto mode without a masque block
-		options.MASQUE = &option.WARPMASQUEOptions{}
+		options.MASQUE = &option.WARPMASQUEOptions{MASQUEConnectOptions: autoMASQUE()}
 	}
 	return option.MASQUEOutboundOptions{
 		DialerOptions:            options.DialerOptions,

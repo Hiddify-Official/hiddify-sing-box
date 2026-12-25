@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sagernet/sing-box/adapter"
@@ -181,6 +182,7 @@ type warpProfiles struct {
 	owner  string
 	pool   *warpPool
 	once   sync.Once
+	loaded atomic.Bool // pool is set; release may come from another goroutine
 }
 
 func newWARPProfiles(ctx context.Context, logger log.ContextLogger, owner string) *warpProfiles {
@@ -197,6 +199,7 @@ func loadWARPProfiles(ctx context.Context, logger log.ContextLogger, owner strin
 func (s *warpProfiles) ensureLoaded() {
 	s.once.Do(func() {
 		s.pool = poolFor(s.ctx)
+		s.loaded.Store(true)
 	})
 	s.pool.access.Lock()
 	s.pool.loadLocked(s.ctx, s.logger, s.owner)
@@ -287,7 +290,7 @@ func (s *warpProfiles) retire(profile *warpProfile, reason string) {
 
 // release gives the endpoint's devices back to the pool, when it closes.
 func (s *warpProfiles) release() {
-	if s.pool == nil {
+	if !s.loaded.Load() { // a start may be loading them right now
 		return
 	}
 	s.pool.access.Lock()

@@ -117,7 +117,7 @@ func (w *WARPEndpoint) connect(session *warpSession, config *C.WARPConfig) {
 				}
 			}
 			if !tookLastWay {
-				results, err := w.searchWithin(session.ctx, failover, nil, true, false)
+				results, err := w.searchWithin(session.ctx, failover, w.withoutData.exclude(), true, false)
 				deepPending = err != nil && edgescan.ConfiguredDeep(searchOptions(w.options.Scanner))
 				if err != nil {
 					w.logger.WarnContext(w.ctx, err, ", using the profile's endpoint")
@@ -396,7 +396,7 @@ func (w *WARPEndpoint) noiseCandidates(failover *warpFailover, networkName strin
 	for i, method := range ordered {
 		candidates[i] = byMethod[method]
 	}
-	return candidates
+	return w.withoutData.last(candidates)
 }
 
 // noiseCount is the most endpoints a scan with the i-th noise of candidates probes: the full count
@@ -542,6 +542,8 @@ func (w *WARPEndpoint) saveScores(failover *warpFailover) {
 // and checks the endpoint in use on the new network.
 func (w *WARPEndpoint) InterfaceUpdated(ctx context.Context) {
 	w.clearFailedModes()      //H: auto mode: on a new network every tunnel may connect again
+	w.fruitless.Store(0)      //H
+	w.withoutData.clear()     //H
 	w.ratedNetwork.Store(nil) // the tunnel ratings wait for the new network's name
 	w.mtx.Lock()
 	inner := w.endpoint
@@ -706,6 +708,17 @@ func peerStatus(inner adapter.Outbound) (lastHandshake time.Time, tx uint64) {
 	}
 	if seconds > 0 || nanoseconds > 0 {
 		lastHandshake = time.Unix(seconds, nanoseconds)
+	}
+	return
+}
+
+// ipcSum adds up the values of key, such as "rx_bytes=", of all peers in a device's status.
+func ipcSum(status string, key string) (sum uint64) {
+	for line := range strings.Lines(status) {
+		if value, found := strings.CutPrefix(line, key); found {
+			count, _ := strconv.ParseUint(strings.TrimSpace(value), 10, 64)
+			sum += count
+		}
 	}
 	return
 }
