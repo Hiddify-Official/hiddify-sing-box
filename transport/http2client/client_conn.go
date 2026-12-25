@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/sagernet/sing-box/hiddify/h2window" //H
+	mux "github.com/sagernet/sing-mux"              //H
 	E "github.com/sagernet/sing/common/exceptions"
 	"github.com/sagernet/sing/common/pipe"
 	"github.com/sagernet/sing/common/x/list"
@@ -52,6 +53,8 @@ type clientConn struct {
 
 	pingTimer   *time.Timer
 	pingPending bool
+
+	silence *mux.HSilence //H: see h_silence.go
 }
 
 func newClientConn(conn net.Conn, config Config, closeIdle *atomic.Bool) *clientConn {
@@ -67,6 +70,7 @@ func newClientConn(conn net.Conn, config Config, closeIdle *atomic.Bool) *client
 		initialSend:   initialWindow,
 		sendWindow:    initialWindow,
 		receiveWindow: config.hWindow(config.ConnectionReceiveWindow), //H
+		silence:       mux.NewHSilence(),                              //H
 	}
 	cc.writeReady.L = &cc.access
 	cc.controlSpace.L = &cc.access
@@ -113,6 +117,9 @@ func (cc *clientConn) state(extended bool) connState {
 	if cc.err != nil || cc.draining {
 		return connUnavailable
 	}
+	if cc.hRetireSilent() { //H
+		return connUnavailable //H
+	} //H
 	if !cc.rotateAt.IsZero() && !time.Now().Before(cc.rotateAt) {
 		cc.draining = true
 		cc.writeReady.Signal()
@@ -155,7 +162,8 @@ func (cc *clientConn) openStream(request Request, keep bool) (*StreamConn, error
 	}
 	request.hAlone = len(cc.streams) == 0 //H
 	cc.streams[stream.id] = stream
-	cc.hWakePing() //H
+	stream.hOpened() //H
+	cc.hWakePing()   //H
 	cc.nextID += 2
 	if cc.nextID > math.MaxInt32 {
 		cc.draining = true

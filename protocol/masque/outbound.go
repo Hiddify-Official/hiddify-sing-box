@@ -265,6 +265,9 @@ func (w *Outbound) startTunnel(appConfig *Config) error {
 		} //H
 		return err
 	}
+	if !hasPeer(peer) { //H: a server of the user's own is the only one
+		tunnel.SetFlowServers(flowServers(options.Scanner)) //H
+	} //H
 	if scanner != nil { //H: scores and failover
 		tunnel.SetFailover(scanner.OnConnected, scanner.NextEndpoint)
 		tunnel.SetTLSConfigFor(scanner.noises.TLSConfig) //H: the server name the scanner found

@@ -53,6 +53,12 @@ type DataCheckOptions struct {
 	Resend time.Duration
 	// Resolvers are asked in turn, those of the family of the tunnel address used.
 	Resolvers []netip.Addr
+	// Packets is how many packets an HTTP/3 leg sends after the answers, before one more has to come
+	// (see h_flow_check.go); none when 0.
+	Packets int
+	// Flows is how many connections are made at once when one was cut off within Packets (see
+	// h_flow_search.go); 0 or 1 is one after the other.
+	Flows int
 	// Download is how many bytes a leg downloads after the answers, before it counts as connected
 	// (see h_download_check.go); none when 0.
 	Download int
@@ -79,7 +85,12 @@ var checkDownload = (*Tunnel).checkDownload
 // check calls it to end its read when time is up or ctx ends, and the caller must not use conn
 // after an error.
 func (e *Tunnel) checkData(ctx context.Context, conn dataConn, closeConn func()) error {
-	options := e.options.DataCheck
+	return e.checkAnswers(ctx, conn, closeConn, e.options.DataCheck, 0)
+}
+
+// checkAnswers is checkData with options, whose first query follows fillers packets that nothing
+// answers (see h_flow_check.go).
+func (e *Tunnel) checkAnswers(ctx context.Context, conn dataConn, closeConn func(), options DataCheckOptions, fillers int) error {
 	source, resolvers, err := dataCheckRoute(e.options.Address, options.Resolvers)
 	if err != nil {
 		return err
@@ -102,6 +113,9 @@ func (e *Tunnel) checkData(ctx context.Context, conn dataConn, closeConn func())
 	wait.Add(1)
 	go func() { // the queries: one now, one on each answer, one after each Resend without one
 		defer wait.Done()
+		if !writeFillers(conn, source, port, id, fillers, done) {
+			return
+		}
 		ticker := time.NewTicker(options.Resend)
 		defer ticker.Stop()
 		for turn := 0; ; turn++ {

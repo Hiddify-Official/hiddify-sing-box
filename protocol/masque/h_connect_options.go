@@ -110,12 +110,20 @@ func dataCheckOptions(options option.MASQUEOutboundOptions) (masque.DataCheckOpt
 		Resend:    check.Resend.Build(),
 		Resolvers: check.Resolvers,
 
+		Packets:      max(check.Packets, 0),
+		Flows:        max(check.Flows, 0),
 		Download:     max(check.Download, 0),
 		DownloadURLs: check.DownloadURLs,
 		DownloadIdle: check.DownloadIdle.Build(),
 	}
 	if check.Download == 0 {
 		result.Download = masque.DefaultDataCheckDownload
+	}
+	if check.Packets == 0 {
+		result.Packets = masque.DefaultDataCheckPackets
+	}
+	if check.Flows == 0 {
+		result.Flows = masque.DefaultDataCheckFlows
 	}
 	if result.DownloadIdle == 0 {
 		result.DownloadIdle = masque.DefaultDataCheckDownloadIdle

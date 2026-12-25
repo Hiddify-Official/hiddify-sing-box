@@ -91,7 +91,7 @@ require (
 	github.com/sagernet/sing-tun v0.9.7-0.20261222125858-302c4921e72c
 	github.com/sagernet/sing-usbip v0.0.0-20261221003954-546702904739
 	github.com/sagernet/sing-vmess v0.2.9-0.20261223024356-cfd88b812f47
-	github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95
+	github.com/sagernet/sing-wireguard v0.0.0-20261224114454-d60b035e83bc
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1
 	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854
 	github.com/songgao/water v0.0.0-20200317203138-2b4b6d7c09d8
@@ -303,6 +303,8 @@ replace github.com/sagernet/sing-dns => github.com/shtorm-7/sing-dns v0.4.6-exte
 replace github.com/ameshkov/dnscrypt/v2 => github.com/shtorm-7/dnscrypt/v2 v2.4.0-extended-1.0.0
 
 replace github.com/sagernet/sing-wireguard => ./replace/sing-wireguard
+
+replace github.com/sagernet/sing-tailscale => ./replace/sing-tailscale
 
 replace github.com/Psiphon-Labs/quic-go => ./replace/psiphon-quic-go
 

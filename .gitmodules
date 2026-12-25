@@ -4,6 +4,10 @@
 [submodule "replace/psiphon-tls"]
 	path = replace/psiphon-tls
 	url = https://github.com/hiddify/psiphon-tls.git
+[submodule "replace/sing-tailscale"]
+	path = replace/sing-tailscale
+	url = https://github.com/hiddify/sing-tailscale.git
+	branch = main
 [submodule "replace/sing-wireguard"]
 	path = replace/sing-wireguard
 	url = https://github.com/hiddify/sing-wireguard.git

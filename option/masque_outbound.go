@@ -153,6 +153,13 @@ type MASQUEDataCheckOptions struct {
 	// Resolvers are asked in turn, those of the tunnel address's family; when empty, 9.9.9.9,
 	// 208.67.222.222, 94.140.14.14, 8.8.8.8 and their IPv6 ones.
 	Resolvers badoption.Listable[netip.Addr] `json:"resolvers,omitempty"`
+	// Packets is how many small packets go out over HTTP/3 after the answers, before one more answer
+	// has to come: some filters cut a flow after its first hundred packets; 200 when 0, none when
+	// negative.
+	Packets int `json:"packets,omitempty"`
+	// Flows is how many connections are made at once when one was cut off within Packets, to find
+	// one that is not; 6 when 0, one after the other when 1 or negative.
+	Flows int `json:"flows,omitempty"`
 	// Download is how many bytes are downloaded through the tunnel after the answers, since small
 	// packets pass on a connection that is about to stall; 102400 when 0, none when negative.
 	Download int `json:"download,omitempty"`

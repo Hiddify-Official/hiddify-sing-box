@@ -16,10 +16,10 @@ do about it. Items marked **Required** break or misbehave until they are handled
 
 - **sing-box v1.15.0-beta.6.** Merged with v1.15.0-beta.4 as the merge base. What hiddify-core and the app must change:
   - **Required:** WireGuard and Tailscale are sing-box's own modules now, `sing-wireguard` and `sing-tailscale`. `replace/wireguard-go`
-    and `replace/tailscale` are gone; `replace/sing-wireguard` (fork `github.com/hiddify/sing-wireguard`) is new and holds the
-    noise options: `github.com/sagernet/wireguard-go/hiddify` is `github.com/sagernet/sing-wireguard/hiddify`. In the `go.mod` of hiddify-core and
-    ray2sing, `replace github.com/sagernet/sing-wireguard => ./hiddify-sing-box/replace/sing-wireguard` takes the place of the two old lines.
-    `sing-tailscale` needs no fork.
+    and `replace/tailscale` are gone; the forks `replace/sing-wireguard` and `replace/sing-tailscale` (`github.com/hiddify/`, branch `main`)
+    are new. The first holds the noise options: `github.com/sagernet/wireguard-go/hiddify` is `github.com/sagernet/sing-wireguard/hiddify`. In the `go.mod` of hiddify-core and
+    ray2sing, `replace` lines for `sing-wireguard` and `sing-tailscale` take the place of the two old ones. The `sing-tailscale` fork has no
+    change of its own yet.
   - **Required:** outbound references are `option.OutboundReference`, not strings: `detour`, `final`, a rule's `outbound`,
     `download_detour`, and `outbounds` and `default` of a selector or URL test. In JSON a plain tag is written and read as before.
     `option.OutboundReferences(tags...)` and `option.OutboundTags(references)` convert lists. Code that renames a tag should set only `.Tag`:

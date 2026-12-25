@@ -13343,6 +13343,12 @@
             }
           ]
         },
+        "packets": {
+          "type": "integer"
+        },
+        "flows": {
+          "type": "integer"
+        },
         "download": {
           "type": "integer"
         },

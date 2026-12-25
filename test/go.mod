@@ -10,6 +10,8 @@ replace github.com/ameshkov/dnscrypt/v2 => github.com/shtorm-7/dnscrypt/v2 v2.4.
 
 replace github.com/sagernet/sing-wireguard => ../replace/sing-wireguard
 
+replace github.com/sagernet/sing-tailscale => ../replace/sing-tailscale
+
 replace github.com/Psiphon-Labs/quic-go => ../replace/psiphon-quic-go
 
 replace github.com/sagernet/quic-go => ../replace/quic-go
@@ -266,7 +268,7 @@ require (
 	github.com/sagernet/sing-snell v0.0.0-20261222102955-6be4ed9421fb // indirect
 	github.com/sagernet/sing-usbip v0.0.0-20261221003954-546702904739 // indirect
 	github.com/sagernet/sing-vmess v0.2.9-0.20261223024356-cfd88b812f47 // indirect
-	github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95 // indirect
+	github.com/sagernet/sing-wireguard v0.0.0-20261224114454-d60b035e83bc // indirect
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1 // indirect
 	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854 // indirect
 	github.com/sergeyfrolov/bsbuffer v0.0.0-20180903213811-94e85abb8507 // indirect

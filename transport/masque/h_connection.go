@@ -131,6 +131,7 @@ func (e *Tunnel) detach() (*connection, *connectAttempt) {
 // after it was called.
 func (e *Tunnel) ResetConnection() {
 	conn, attempt := e.detach()
+	e.flowsCut.Store(false)
 	e.endpointAccess.Lock()
 	clear(e.failures)
 	e.endpointAccess.Unlock()

@@ -44,6 +44,9 @@ type TunnelOptions struct {
 	// DataCheck checks that packets flow on each leg once CONNECT-IP succeeds (see
 	// DataCheckOptions); the zero value is off. //H
 	DataCheck DataCheckOptions //H
+	// FlowServers are other endpoints than endpoint that the search for a connection that is not cut
+	// off goes to as well (see h_flow_search.go); nil is none. //H
+	FlowServers func(endpoint net.Addr) []net.Addr //H
 	// StallTimeout drops a connection that carries packets out and none in for this long, and
 	// leaves its endpoint (see h_stall.go); 0 is off. //H
 	StallTimeout time.Duration //H

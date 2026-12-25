@@ -173,6 +173,16 @@ and the failed connect counts for the endpoint as any other. Packets of other fl
 during the check go on as usual. The queries come from the tunnel's first IPv4 address (to the
 IPv4 resolvers), else its first IPv6 one.
 
+Some filters let a UDP flow through and cut it after its first 100 to 120 packets towards the
+server (seen on an Iranian line in December 2026): the handshake and the answers pass, and the
+tunnel is dead a moment later. So an HTTP/3 leg then sends `packets` (200) small packets that nobody
+answers, one at a time, and has to bring one more DNS answer. That costs about 30 KB and half a
+second. About one flow in six is not cut, and which one depends on its ports and the server: when
+a leg fails here, the tunnel makes `flows` (6) connections at once, up to 24, each from a new port,
+to WARP's servers in turn (162.159.198.1 and .2, 162.159.199.1 and .2; only to `server` when it is
+set), and keeps the first that passes. From then on, and after a stall, it starts that way until
+the network changes.
+
 Small packets pass on a connection that is about to stall, so after the answers the leg downloads
 `download` bytes (100 KB) over HTTP through the tunnel, from `download_urls` in turn, and only then
 counts as connected. A download that has begun and brings nothing for `download_idle` fails the leg.
@@ -370,11 +380,13 @@ The other scanner fields and their defaults are the same as in [WARP](warp.en.md
 | `answers` | number | `2` | Answers that pass the check. |
 | `resend` | duration | `700ms` | Time after which the next query goes, to the next resolver, when no answer came. |
 | `resolvers` | list of IPs | `9.9.9.9`, `208.67.222.222`, `94.140.14.14`, `8.8.8.8`, `2620:fe::fe`, `2620:119:35::35`, `2a10:50c0::ad1:ff`, `2001:4860:4860::8888` | Resolvers asked in turn, those of the family of the tunnel address used. `stall_timeout` asks them too. |
+| `packets` | number | `200` | Small packets an HTTP/3 leg sends after the answers, before one more answer has to come. A negative value sends none. |
+| `flows` | number | `6` | Connections made at once when one was cut off within `packets`. `1` tries one after the other. |
 | `download` | number | `102400` | Bytes to download through the tunnel after the answers. A negative value downloads nothing. |
 | `download_urls` | list of strings | `http://speed.cloudflare.com/__down?bytes={bytes}` | `http` or `https` URLs tried in turn; `{bytes}` is replaced by `download`. |
 | `download_idle` | duration | `5s` | The leg fails when a download that has begun brings nothing for this long. |
 
-It adds a few round trips and about 100 KB to each connect. If every resolver is filtered at the
+It adds a few round trips and about 130 KB to each connect. If every resolver is filtered at the
 WARP exit, every connect fails, which is why it is off by default. hiddify-core turns it on for
 WARP.
 
