@@ -15,7 +15,8 @@ func TestH_MASQUEDefaults(t *testing.T) {
 	for _, block := range []*option.WARPMASQUEOptions{nil, {Enabled: true}, {Enabled: true, MASQUEConnectOptions: option.MASQUEConnectOptions{DataCheck: &option.MASQUEDataCheckOptions{Enabled: true}}}} {
 		options := masqueOptions(option.WARPEndpointOptions{MASQUE: block})
 		require.Equal(t, "auto", options.Opener)
-		require.Equal(t, masqueServerNames, []string(options.ServerNames))
+		require.Equal(t, masqueServerNames, append([]string{options.ServerName}, options.ServerNames...))
+		require.Equal(t, "www.cloudflare.com", options.ServerName, "WARP's own is blocked on some lines, and hangs")
 		require.True(t, options.DataCheck.Enabled)
 	}
 	own := &option.WARPMASQUEOptions{Enabled: true, ServerName: "example.com", MASQUEConnectOptions: option.MASQUEConnectOptions{Opener: "off", DataCheck: &option.MASQUEDataCheckOptions{}}}

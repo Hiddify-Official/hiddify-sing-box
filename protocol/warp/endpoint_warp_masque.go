@@ -120,6 +120,7 @@ func registerMASQUE(ctx context.Context, self string, profile *option.WARPProfil
 var masqueServerNames = []string{
 	"www.cloudflare.com", "cdnjs.cloudflare.com", "imagedelivery.net", "static.cloudflareinsights.com",
 	"developers.cloudflare.com", "blog.cloudflare.com", "speed.cloudflare.com", "dash.cloudflare.com",
+	"consumer-masque.cloudflareclient.com",
 }
 
 // masqueDefaults fills in what a masque block does not say, with how an Aether link connects, which gets through
@@ -131,7 +132,8 @@ func masqueDefaults(block *option.WARPMASQUEOptions) option.WARPMASQUEOptions {
 		options = *block
 	}
 	if options.ServerName == "" && len(options.ServerNames) == 0 && !options.TLS.DisableSNI {
-		options.ServerNames = masqueServerNames
+		// a name that is blocked hangs until the time is up, so WARP's own is not the first
+		options.ServerName, options.ServerNames = masqueServerNames[0], masqueServerNames[1:]
 	}
 	if options.Opener == "" {
 		options.Opener = "auto"
