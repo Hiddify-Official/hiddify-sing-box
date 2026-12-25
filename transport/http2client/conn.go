@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	mux "github.com/sagernet/sing-mux" //H
 	"github.com/sagernet/sing/common/buf"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
@@ -47,6 +48,8 @@ type StreamConn struct {
 	sendWindow    int64
 	writeEnd      bool
 	writeDeadline pipe.Deadline
+
+	silence *mux.HSilenceStream //H: see h_silence.go
 }
 
 func (s *StreamConn) WaitResponse(ctx context.Context) error {
@@ -191,6 +194,7 @@ func (s *StreamConn) Write(p []byte) (int, error) {
 		return 0, os.ErrDeadlineExceeded
 	default:
 	}
+	s.silence.Asked() //H
 	s.pending = p
 	s.scheduleWrite()
 	cc.access.Unlock()
@@ -234,6 +238,7 @@ func (s *StreamConn) Close() error {
 		return nil
 	}
 	s.closed = true
+	s.silence.Close() //H
 	s.reset(net.ErrClosed, http2.ErrCodeCancel)
 	delete(cc.streams, s.id)
 	s.refund(buf.LenMulti(s.queue))
