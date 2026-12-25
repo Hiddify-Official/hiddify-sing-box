@@ -12,6 +12,7 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/tls"
 	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/hiddify/quicbbr" //H
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-quic"
 	"github.com/sagernet/sing/common"
@@ -85,6 +86,7 @@ func (s *Server) acceptLoop() {
 }
 
 func (s *Server) streamAcceptLoop(conn *quic.Conn) error {
+	quicbbr.Use(conn) //H
 	for {
 		stream, err := conn.AcceptStream(s.ctx)
 		if err != nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/sagernet/sing-box/common/xray/signal/done"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/hiddify/h2window" //H
+	"github.com/sagernet/sing-box/hiddify/quicbbr"  //H
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	qtls "github.com/sagernet/sing-quic"
@@ -84,6 +85,10 @@ func NewServer(ctx context.Context, logger logger.ContextLogger, options option.
 		}
 		server.http3Server = &http3.Server{
 			Handler: server,
+			ConnContext: func(ctx context.Context, conn *quic.Conn) context.Context { //H
+				quicbbr.Use(conn) //H
+				return ctx        //H
+			}, //H
 		}
 	}
 	return server, nil

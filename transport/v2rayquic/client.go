@@ -13,6 +13,7 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/tls"
 	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/hiddify/quicbbr" //H
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-quic"
 	"github.com/sagernet/sing/common"
@@ -121,6 +122,7 @@ func (c *Client) offerNew() (*clientConnection, error) {
 		udpConn.Close()
 		return nil, err
 	}
+	quicbbr.Use(quicConn) //H
 	// quic-go does not take ownership of the conn passed to Dial:
 	// when the connection ends it only stops reading.
 	go func() {

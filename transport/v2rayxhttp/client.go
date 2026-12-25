@@ -24,6 +24,7 @@ import (
 	"github.com/sagernet/sing-box/common/xray/pipe"
 	"github.com/sagernet/sing-box/common/xray/signal/done"
 	"github.com/sagernet/sing-box/common/xray/uuid"
+	"github.com/sagernet/sing-box/hiddify/quicbbr" //H
 	"github.com/sagernet/sing-box/option"
 	qtls "github.com/sagernet/sing-quic"
 	"github.com/sagernet/sing/common"
@@ -417,6 +418,7 @@ func createHTTPClient(dest M.Socksaddr, dialer N.Dialer, options *option.V2RayXH
 					udpConn.Close()  //H
 					return nil, dErr //H
 				} //H
+				quicbbr.Use(quicConn) //H
 				// quic-go does not close a socket it was given: it stayed open after the connection ended
 				context.AfterFunc(quicConn.Context(), func() { udpConn.Close() }) //H
 				return quicConn, nil                                              //H

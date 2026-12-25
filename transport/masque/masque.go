@@ -14,6 +14,7 @@ import (
 	"github.com/sagernet/quic-go"
 	"github.com/sagernet/quic-go/http3"
 	"github.com/sagernet/sing-box/hiddify/h2frame" //H
+	"github.com/sagernet/sing-box/hiddify/quicbbr" //H
 	"github.com/sagernet/sing-box/transport/masque/connectip"
 	"github.com/sagernet/sing/common/bufio"
 	M "github.com/sagernet/sing/common/metadata"
@@ -83,6 +84,7 @@ func ConnectTunnel(ctx context.Context, dialer N.Dialer, tlsConfig aTLS.Config, 
 		_ = udpConn.Close() //H: the caller gets no conn to close; the refused retries would leak one per try
 		return nil, nil, nil, nil, err
 	}
+	quicbbr.Use(conn)      //H
 	measurePath(ctx, conn) //H: smaller TCP segments over IPv6 until the path is known to be wide (h_narrow_path.go)
 	tr := &http3.Transport{
 		EnableDatagrams: true,
