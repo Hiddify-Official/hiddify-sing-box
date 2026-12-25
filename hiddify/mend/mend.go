@@ -7,8 +7,8 @@
 //   - Repair packets follow, each a random linear combination over GF(256) of the last packets (a sliding window, so
 //     no packet waits for a block to fill). With n packets of a window missing, any n repairs bring them back.
 //   - The receiver tells how much it lost, and the sender sends as many repairs as that takes, few on a good line.
-//   - The receiver puts the packets back in order, and holds those behind a gap for a few milliseconds while a repair
-//     may still fill it: QUIC takes three packets out of order for a loss.
+//   - The receiver passes on what comes as it comes, and what is mended behind it. It can keep the order for a few
+//     milliseconds instead.
 //
 // The packets have no fixed bytes, and one that was not sealed with the password gets no answer. The layer has no
 // forward secrecy: the protocol inside has its own encryption.

@@ -8,8 +8,7 @@ import (
 )
 
 const (
-	ringSize         = 1024 // packets kept: the ones held back, and windowMax before for the repairs
-	holdMost         = 25 * time.Millisecond
+	ringSize         = 1024           // packets kept: the ones held back, and windowMax before for the repairs
 	holdPackets      = windowMax + 32 // that many after a gap, no repair covers it any more
 	feedbackInterval = 40 * time.Millisecond
 	unknownMost      = 256 // equations are dropped before they grow without end
@@ -34,11 +33,11 @@ type receiving struct {
 	timer    *time.Timer
 	armed    bool
 
-	highest, received     uint64
-	lost, delivered       uint32
-	fedAt                 time.Time
-	fedReceived           uint64
-	statMended, statLates uint64
+	highest, received uint64
+	lost, delivered   uint32
+	fedAt             time.Time
+	fedReceived       uint64
+	statMended        uint64
 }
 
 func newReceiving(conn *Conn) *receiving {
@@ -120,12 +119,7 @@ func (r *receiving) data(number uint32, payload []byte) {
 // learn takes a packet that came or was mended.
 func (r *receiving) learn(number uint32, packet *symbol) {
 	r.put(number, packet)
-	if before(number, r.next) { // given up before
-		r.statLates++
-		r.lost--
-		r.delivered++
-		r.conn.pass(packet.payload(), r.from)
-	}
+	r.arrived(number, packet)
 	if len(r.solver.equations) > 0 {
 		r.solver.known(number, packet)
 		r.solve()
@@ -181,19 +175,29 @@ func (r *receiving) solve() {
 		r.statMended++
 		r.put(number, packet)
 		r.solver.known(number, packet)
-		if before(number, r.next) { // given up before
-			r.lost--
-			r.delivered++
-			r.conn.pass(packet.payload(), r.from)
-		}
+		r.arrived(number, packet)
 	}
 }
 
-// skip gives the next packet up.
+// arrived passes a packet on that came or was mended, unless it has to wait for its turn.
+func (r *receiving) arrived(number uint32, packet *symbol) {
+	late := before(number, r.next) // given up before
+	if late {
+		r.lost--
+		r.delivered++
+	}
+	if late || r.conn.order == 0 {
+		r.conn.pass(packet.payload(), r.from)
+	}
+}
+
+// skip gives the next packet up when it is not there.
 func (r *receiving) skip() {
 	if packet := r.packet(r.next); packet != nil {
 		r.delivered++
-		r.conn.pass(packet.payload(), r.from)
+		if r.conn.order > 0 {
+			r.conn.pass(packet.payload(), r.from)
+		}
 	} else {
 		r.lost++
 	}
@@ -207,9 +211,14 @@ func (r *receiving) deliver(now time.Time) {
 			if r.gapSince.IsZero() || moved {
 				r.gapSince = now
 			}
-			if now.Sub(r.gapSince) < holdMost && r.end-r.next < holdPackets {
-				r.wait(holdMost - now.Sub(r.gapSince))
-				break
+			if r.end-r.next < holdPackets {
+				if r.conn.order == 0 {
+					break
+				}
+				if wait := r.conn.order - now.Sub(r.gapSince); wait > 0 {
+					r.wait(wait)
+					break
+				}
 			}
 			for before(r.next, r.end) && r.packet(r.next) == nil { // the whole gap: its packets were lost together
 				r.skip()
