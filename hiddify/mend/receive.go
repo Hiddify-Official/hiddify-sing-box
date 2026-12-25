@@ -34,6 +34,7 @@ type receiving struct {
 	armed    bool
 
 	highest, received uint64
+	line              line
 	lost, delivered   uint32
 	fedAt             time.Time
 	fedReceived       uint64
@@ -68,9 +69,21 @@ func (r *receiving) take(h header, body []byte, from net.Addr) {
 	now := time.Now()
 	r.touched = now
 	r.received++
+	missed := -1 // it came late: it was counted as lost
 	if h.counter > r.highest {
+		if missed = 0; r.highest > 0 {
+			missed = int(min(h.counter-r.highest-1, ringSize))
+		}
 		r.highest, r.from = h.counter, from
 	}
+	if h.kind == kindData {
+		if len(body) < timeSize {
+			return
+		}
+		r.line.sent(now, binary.BigEndian.Uint16(body))
+		body = body[timeSize:]
+	}
+	r.line.count(missed)
 	switch h.kind {
 	case kindData:
 		r.data(h.number, body)

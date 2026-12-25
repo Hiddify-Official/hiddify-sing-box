@@ -114,9 +114,9 @@ func (c *Conn) sendFeedback(r *receiving) {
 	defer packets.Put(packet)
 	body := packet[headerSize:]
 	putUint40(body, r.highest)
-	putUint40(body[5:], r.received)
-	binary.BigEndian.PutUint32(body[10:], r.lost)
-	binary.BigEndian.PutUint32(body[14:], r.delivered)
+	for i, n := range []uint32{r.line.came, r.line.missed, r.lost, r.delivered} {
+		binary.BigEndian.PutUint32(body[5+4*i:], n)
+	}
 	_, _ = c.PacketConn.WriteTo(s.sealer.seal(packet[:headerSize+feedbackSize], kindFeedback, 0), r.from)
 }
 

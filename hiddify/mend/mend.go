@@ -6,7 +6,9 @@
 //   - Each packet goes out at once, sealed, with a number.
 //   - Repair packets follow, each a random linear combination over GF(256) of the last packets (a sliding window, so
 //     no packet waits for a block to fill). With n packets of a window missing, any n repairs bring them back.
-//   - The receiver tells how much it lost, and the sender sends as many repairs as that takes, few on a good line.
+//   - The receiver tells how much the line lost, and the sender sends as many repairs as that takes, few on a good line.
+//     What is lost because the line is full, which the delay before it tells, does not count: more packets are no
+//     cure for that, and the protocol inside has to notice it.
 //   - The receiver passes on what comes as it comes, and what is mended behind it. It can keep the order for a few
 //     milliseconds instead.
 //
@@ -36,16 +38,17 @@ const (
 	tagSize    = 12
 	overhead   = headerSize + tagSize
 
-	kindData     = 1 // number: of the packet
+	kindData     = 1 // number: of the packet; body: when it was sent, u16 in ms | the packet
 	kindRepair   = 2 // number: of the first packet covered; body: count u8 | seed u16 | combination
-	kindFeedback = 3 // body: highest counter u40 | received u40 | lost for good u32 | packets delivered u32
+	kindFeedback = 3 // body: highest counter u40 | came u32 | lost u32, both while the line was not full | lost for good u32 | delivered u32
 
 	repairHead   = 3
 	lengthSize   = 2 // the combination is of length | packet, padded to the longest
-	feedbackSize = 18
+	feedbackSize = 21
+	timeSize     = 2
 
-	maxWire    = 1452 // of UDP over IPv4 and IPv6 on an Ethernet path
-	MaxPayload = maxWire - overhead - repairHead - lengthSize
+	maxWire    = 1452                                         // of UDP over IPv4 and IPv6 on an Ethernet path
+	MaxPayload = maxWire - overhead - repairHead - lengthSize // the time fits as well
 )
 
 var errAuth = errors.New("mend: not ours")
