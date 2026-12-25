@@ -16,8 +16,6 @@ import (
 	F "github.com/sagernet/sing/common/format"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
-	"github.com/sagernet/tailscale/ipn/store"
-	"github.com/sagernet/tailscale/tsnet"
 
 	"github.com/stretchr/testify/require"
 )
@@ -47,12 +45,6 @@ func TestH_SetAsideCorruptState(t *testing.T) {
 			statePath := filepath.Join(directory, hStateFileName)
 			moved := statePath + ".corrupt-1765000000"
 			require.NoError(t, os.WriteFile(statePath, []byte(sample.content), 0o600))
-			if sample.name != "null" && sample.name != "sealed by the TPM" {
-				// the check agrees with Tailscale; it loads a null and panics later, and what it
-				// does with a sealed file depends on the machine
-				_, err := store.New(t.Logf, hCopy(t, statePath))
-				require.Equal(t, sample.corrupt, err != nil, "%v", err)
-			}
 			var warnings []string
 			require.NoError(t, hSetAsideCorruptState(directory, now, func(args ...any) {
 				warnings = append(warnings, F.ToString(args...))
@@ -82,14 +74,6 @@ func TestH_SetAsideCorruptState(t *testing.T) {
 	require.NoError(t, hSetAsideCorruptState(t.TempDir(), now, func(...any) { t.Error("warned without a file") }))
 }
 
-func hCopy(t *testing.T, path string) string {
-	content, err := os.ReadFile(path)
-	require.NoError(t, err)
-	copied := filepath.Join(t.TempDir(), filepath.Base(path))
-	require.NoError(t, os.WriteFile(copied, content, 0o600))
-	return copied
-}
-
 // An endpoint that fails in a start stage, called by a real scope as the box does: the stage
 // returns (it does not wait for itself), what the endpoint opened is closed, and every call the
 // app makes answers with the error.
@@ -101,10 +85,10 @@ func TestH_StartFailureStaysInTheEndpoint(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	endpoint := &Endpoint{
-		ctx:      ctx,
-		logger:   logger,
-		server:   &tsnet.Server{Dir: filepath.Join(blocker, "tailscale")}, // a directory in a file
-		taildrop: newTaildropManager(ctx, logger, "ts", filepath.Join(t.TempDir(), "Taildrop"), nil),
+		ctx:            ctx,
+		logger:         logger,
+		stateDirectory: filepath.Join(blocker, "tailscale"), // a directory in a file
+		taildrop:       newTaildropManager(ctx, logger, "ts", filepath.Join(t.TempDir(), "Taildrop"), nil),
 	}
 	scope := adapter.NewScope(ctx, logger)
 	var closed atomic.Bool

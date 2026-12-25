@@ -109,6 +109,13 @@ type hWayOutbounds struct {
 	outbounds []adapter.Outbound
 }
 
+func (hWayOutbounds) BindReference(reference option.OutboundReference, tag *string) error {
+	if tag != nil {
+		*tag = reference.Tag
+	}
+	return nil
+}
+
 func (m *hWayOutbounds) Outbounds() []adapter.Outbound { return m.outbounds }
 func (m *hWayOutbounds) Outbound(tag string) (adapter.Outbound, bool) {
 	for _, outbound := range m.outbounds {

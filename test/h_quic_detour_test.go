@@ -69,7 +69,7 @@ func testHysteria2OverProxy(t *testing.T, server option.Inbound, detour option.O
 			{Type: C.TypeDirect, Tag: "direct"},
 			detour,
 			{Type: C.TypeHysteria2, Tag: "hy2-out", Options: &option.Hysteria2OutboundOptions{
-				DialerOptions: option.DialerOptions{Detour: "detour"},
+				DialerOptions: option.DialerOptions{Detour: option.OutboundReference{Tag: "detour"}},
 				ServerOptions: option.ServerOptions{Server: "127.0.0.1", ServerPort: serverPort},
 				UpMbps:        100, DownMbps: 100, Password: "password",
 				OutboundTLSOptionsContainer: option.OutboundTLSOptionsContainer{TLS: &option.OutboundTLSOptions{
@@ -79,8 +79,8 @@ func testHysteria2OverProxy(t *testing.T, server option.Inbound, detour option.O
 		},
 		Route: &option.RouteOptions{Rules: []option.Rule{{Type: C.RuleTypeDefault, DefaultOptions: option.DefaultRule{
 			RawDefaultRule: option.RawDefaultRule{Inbound: []string{"mixed-in"}},
-			RuleAction:     option.RuleAction{Action: C.RuleActionTypeRoute, RouteOptions: option.RouteActionOptions{Outbound: "hy2-out"}},
-		}}}, Final: "direct"},
+			RuleAction:     option.RuleAction{Action: C.RuleActionTypeRoute, RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "hy2-out"}}},
+		}}}, Final: option.OutboundReference{Tag: "direct"}},
 	})
 	testSuitLargeUDP(t, clientPort, testPort)
 }

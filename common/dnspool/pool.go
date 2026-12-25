@@ -82,7 +82,7 @@ func pacingMaxWait(failFast bool) time.Duration {
 // bind_interface, routing_mark and the platform's socket protection apply
 // and, on a VPN, the queries do not loop back into the tunnel.
 func DialFunc(ctx context.Context, dialerOptions option.DialerOptions) (multidns.DialFunc, error) {
-	dialerOptions.Detour = ""
+	dialerOptions.Detour = option.OutboundReference{}
 	d, err := dialer.NewDefault(ctx, dialerOptions)
 	if err != nil {
 		return nil, err

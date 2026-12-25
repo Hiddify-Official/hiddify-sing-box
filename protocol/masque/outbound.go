@@ -295,14 +295,14 @@ func (w *Outbound) startTunnel(appConfig *Config) error {
 // followDetour reconnects the tunnel when a group detour moves to another member: the tunnel
 // keeps its connection on the member it was opened through.
 func (w *Outbound) followDetour() {
-	if w.options.Detour == "" || w.ownerFollowsDetour { //H
+	if w.options.Detour.Tag == "" || w.ownerFollowsDetour { //H
 		return
 	}
 	outboundManager := service.FromContext[adapter.OutboundManager](w.ctx)
 	if outboundManager == nil {
 		return
 	}
-	detour, loaded := outboundManager.Outbound(w.options.Detour)
+	detour, loaded := outboundManager.Outbound(w.options.Detour.Tag)
 	if !loaded {
 		return
 	}

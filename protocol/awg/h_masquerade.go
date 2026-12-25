@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing-wireguard/hiddify"
 	E "github.com/sagernet/sing/common/exceptions"
-	"github.com/sagernet/wireguard-go/hiddify"
 )
 
 // masqueradeDomain is a plain DNS name: the domain is written inside an i-packet tag, so nothing

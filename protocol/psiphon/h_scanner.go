@@ -188,17 +188,17 @@ func scannerEnabled(options option.PsiphonOutboundOptions) bool {
 	if options.Scanner != nil && options.Scanner.Enabled != nil {
 		return *options.Scanner.Enabled
 	}
-	return options.Detour == "" && options.UpstreamProxyURL == ""
+	return options.Detour.Tag == "" && options.UpstreamProxyURL == ""
 }
 
 // scannerByDetour reports whether the scanner, off when the outbound was created, is on: its
 // detour is a direct outbound, so Psiphon is the first hop all the same. The detour is looked up
 // at the start, when every outbound exists.
 func scannerByDetour(ctx context.Context, options option.PsiphonOutboundOptions) bool {
-	if options.Scanner != nil && options.Scanner.Enabled != nil || options.UpstreamProxyURL != "" || options.Detour == "" {
+	if options.Scanner != nil && options.Scanner.Enabled != nil || options.UpstreamProxyURL != "" || options.Detour.Tag == "" {
 		return false
 	}
-	return edgescan.Direct(ctx, options.Detour)
+	return edgescan.Direct(ctx, options.Detour.Tag)
 }
 
 // newEdgeScanner is the scanner of an outbound dialing through detour: its scores are in the store

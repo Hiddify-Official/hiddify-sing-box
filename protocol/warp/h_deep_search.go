@@ -48,7 +48,7 @@ func (w *WARPEndpoint) searchWithin(ctx context.Context, failover *warpFailover,
 	if capped && deep {
 		timeout, deep = edgescan.DefaultSearchTimeout, false
 	}
-	if !edgescan.Direct(w.ctx, w.options.Detour) {
+	if !edgescan.Direct(w.ctx, w.options.Detour.Tag) {
 		timeout, deep = -1, false // behind another proxy: one round, as before (see edgescan.Search)
 	}
 	run := func(ctx context.Context) (any, error) {

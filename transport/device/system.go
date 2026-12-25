@@ -11,6 +11,7 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/common/kernelports"
+	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing-tun/gtcpip/header"
@@ -112,10 +113,17 @@ func (d *systemDevice) startLocked() error {
 func (d *systemDevice) buildTunOptions() tun.Options {
 	networkManager := service.FromContext[adapter.NetworkManager](d.options.Context)
 	inet4Addresses, inet6Addresses := splitPrefixes(d.options.Configuration.Address)
+	inet4Routes, inet6Routes := splitPrefixes(d.options.Configuration.Routes)
 	return tun.Options{
-		Name:                 d.options.Name,
-		Inet4Address:         inet4Addresses,
-		Inet6Address:         inet6Addresses,
+		Name:              d.options.Name,
+		Inet4Address:      inet4Addresses,
+		Inet6Address:      inet6Addresses,
+		Inet4RouteAddress: inet4Routes,
+		Inet6RouteAddress: inet6Routes,
+		InterfaceRoute:    d.options.InterfaceRoute,
+		// On darwin, sing-tun only splits the default route of an address family without route
+		// addresses when AutoRoute is set; with InterfaceScope every route stays interface scoped.
+		AutoRoute:            C.IsDarwin && !d.options.InterfaceRoute && len(d.options.Configuration.Routes) > 0,
 		MTU:                  d.options.MTU,
 		GSO:                  true,
 		InterfaceScope:       true,
@@ -252,7 +260,7 @@ func (d *systemDevice) readLoopBatch(tunInterface tunBatchReader) {
 func (d *systemDevice) UpdateConfiguration(configuration Configuration) error {
 	d.stateAccess.Lock()
 	defer d.stateAccess.Unlock()
-	previousAddresses := d.options.Configuration.Address
+	previousConfiguration := d.options.Configuration
 	previousMTU := d.options.MTU
 	if configuration.MTU != 0 {
 		d.options.MTU = configuration.MTU
@@ -269,7 +277,7 @@ func (d *systemDevice) UpdateConfiguration(configuration Configuration) error {
 		d.stopLocked()
 		return d.startLocked()
 	}
-	if slices.Equal(previousAddresses, configuration.Address) {
+	if slices.Equal(previousConfiguration.Address, configuration.Address) && slices.Equal(previousConfiguration.Routes, configuration.Routes) {
 		return nil
 	}
 	tunOptions := d.buildTunOptions()
@@ -316,6 +324,7 @@ func (d *systemDevice) WriteInboundBuffers(packetBuffers []*buf.Buffer) error {
 }
 
 func (d *systemDevice) writeBuffers(packetBuffers []*buf.Buffer) error {
+	defer buf.ReleaseMulti(packetBuffers)
 	d.stateAccess.RLock()
 	tunInterface := d.device
 	reconfiguring := d.reconfiguring
@@ -446,10 +455,4 @@ func (d *systemDevice) Close() error {
 		d.ports = nil
 	}
 	return err
-}
-
-func (d *systemDevice) configurationAddresses() []netip.Prefix {
-	d.stateAccess.RLock()
-	defer d.stateAccess.RUnlock()
-	return d.options.Configuration.Address
 }

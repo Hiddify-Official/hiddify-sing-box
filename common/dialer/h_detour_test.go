@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/option"
 	M "github.com/sagernet/sing/common/metadata"
 
 	"github.com/stretchr/testify/require"
@@ -32,11 +33,18 @@ func (m *hFakeOutboundManager) Outbound(tag string) (adapter.Outbound, bool) {
 	return outbound, loaded
 }
 
+func (m *hFakeOutboundManager) BindReference(reference option.OutboundReference, tag *string) error {
+	*tag = reference.Tag
+	return nil
+}
+
 // a detour follows the outbound currently registered under its tag (hot reload replaces it)
 func TestH_DetourFollowsReplacedOutbound(t *testing.T) {
 	first := &hFakeOutbound{tag: "proxy"}
 	manager := &hFakeOutboundManager{byTag: map[string]adapter.Outbound{"proxy": first}}
-	detour := NewDetour(manager, "proxy", true).(*DetourDialer)
+	created, err := NewDetour(manager, option.OutboundReference{Tag: "proxy"}, true)
+	require.NoError(t, err)
+	detour := created.(*DetourDialer)
 
 	resolved, err := detour.Dialer()
 	require.NoError(t, err)

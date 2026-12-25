@@ -23,7 +23,7 @@ func TestH_BoxInsecureReason(t *testing.T) {
 			Outbounds: []option.Outbound{
 				{Type: C.TypeSOCKS, Tag: "socks", Options: &option.SOCKSOutboundOptions{ServerOptions: server}},
 				{Type: C.TypeShadowsocks, Tag: "ss", Options: &option.ShadowsocksOutboundOptions{ServerOptions: server, Method: "aes-128-gcm", Password: "p"}},
-				{Type: C.TypeSelector, Tag: "select", Options: &option.SelectorOutboundOptions{Outbounds: []string{"socks", "ss"}}},
+				{Type: C.TypeSelector, Tag: "select", Options: &option.SelectorOutboundOptions{Outbounds: option.OutboundReferences("socks", "ss")}},
 			},
 		},
 	})

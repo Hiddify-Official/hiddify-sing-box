@@ -90,6 +90,13 @@ type hHandoffManager struct {
 	outbounds map[string]adapter.Outbound
 }
 
+func (hHandoffManager) BindReference(reference option.OutboundReference, tag *string) error {
+	if tag != nil {
+		*tag = reference.Tag
+	}
+	return nil
+}
+
 func (m *hHandoffManager) Outbound(tag string) (adapter.Outbound, bool) {
 	outbound, loaded := m.outbounds[tag]
 	return outbound, loaded

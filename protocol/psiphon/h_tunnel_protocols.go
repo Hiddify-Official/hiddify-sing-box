@@ -226,7 +226,7 @@ func cdnRouteProtocols(protocols []string) []string {
 
 // useScanner gives the outbound its scanner: the first hop.
 func (h *Outbound) useScanner() {
-	h.scanner = newEdgeScanner(h.ctx, h.logger, h.dialer, h.options.Scanner, h.Tag(), h.options.Detour)
+	h.scanner = newEdgeScanner(h.ctx, h.logger, h.dialer, h.options.Scanner, h.Tag(), h.options.Detour.Tag)
 	h.scanner.noEdges = !h.edgesWanted()
 	h.psiphon.onInfo = h.scanner.onNotice
 	if h.dnsRouter != nil {
@@ -241,7 +241,7 @@ func (h *Outbound) useScanner() {
 // built again as for no detour (every protocol, the CDN scan), and the scanner runs.
 func (h *Outbound) firstHopByDetour() error {
 	options := h.options
-	options.Detour = ""
+	options.Detour = option.OutboundReference{}
 	config, err := buildConfig(options, h.establishTimeout, h.Tag())
 	if err != nil {
 		return err

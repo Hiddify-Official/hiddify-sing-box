@@ -2,7 +2,6 @@ package warp
 
 import (
 	"context"
-	"net/netip"
 
 	"github.com/sagernet/sing-box/adapter"
 	C "github.com/sagernet/sing-box/constant"
@@ -52,10 +51,6 @@ func warpWireGuardOptions(options option.WARPEndpointOptions, config *C.WARPConf
 				Port:                        peerPort,
 				PublicKey:                   peerPublicKey,
 				PersistentKeepaliveInterval: warpKeepaliveOf(options), //H: keeps the handshake fresh, so IsReady can tell a dead path
-				AllowedIPs: option.LegacyListable[netip.Prefix]{
-					netip.MustParsePrefix("0.0.0.0/0"),
-					netip.MustParsePrefix("::/0"),
-				},
 			},
 		},
 		MTU:             options.MTU,             //H

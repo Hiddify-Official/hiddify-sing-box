@@ -14,7 +14,6 @@ import (
 
 	"github.com/sagernet/sing-box/adapter"
 	E "github.com/sagernet/sing/common/exceptions"
-	"github.com/sagernet/tailscale/ipn"
 )
 
 // A Tailscale endpoint that cannot start used to stop the whole core: one broken state file, and
@@ -45,7 +44,7 @@ func (t *Endpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	}
 	err := t.startStage(stage, t.hScope)
 	if err == nil && stage == adapter.StartStateInitialize {
-		err = hSetAsideCorruptState(t.server.Dir, time.Now(), t.logger.Warn)
+		err = hSetAsideCorruptState(t.stateDirectory, time.Now(), t.logger.Warn)
 	}
 	if err != nil {
 		t.hFailStart(E.Cause(err, stage))
@@ -129,9 +128,9 @@ func hSetAsideCorruptState(directory string, now time.Time, warn func(args ...an
 	return nil
 }
 
-// hCheckState reads the state the way ipn/store.NewFileStore does.
+// hCheckState reads the state the way sing-tailscale/internal/identity does.
 func hCheckState(content []byte) error {
-	var state map[ipn.StateKey][]byte
+	var state map[string][]byte
 	err := json.Unmarshal(content, &state)
 	if err != nil {
 		if hIsSealedState(content) {
@@ -139,7 +138,7 @@ func hCheckState(content []byte) error {
 		}
 		return err
 	}
-	if state == nil { // a JSON null: the store loads it, and panics at its first write
+	if state == nil { // a JSON null: sing-tailscale loads it, and panics at its first write
 		return E.New("the state is null")
 	}
 	return nil

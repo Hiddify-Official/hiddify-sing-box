@@ -27,7 +27,7 @@ import (
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
-	wgTun "github.com/sagernet/wireguard-go/tun"
+	wgTun "github.com/sagernet/sing-box/hiddify/tundevice"
 )
 
 type stackDevice struct {

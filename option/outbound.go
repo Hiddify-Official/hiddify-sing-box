@@ -94,7 +94,7 @@ type DialerOptionsWrapper interface {
 }
 
 type DialerOptions struct {
-	Detour string `json:"detour,omitempty" reference:"outbound"`
+	Detour OutboundReference `json:"detour,omitzero"`
 	// H: Xray-style finalmask applied to the connections this dialer opens
 	FinalMask *FinalMaskOptions `json:"finalmask,omitempty"`
 	// H: dialer-level TLS ClientHello fragmentation (size/sleep). Distinct from

@@ -2,7 +2,6 @@ package outbound
 
 import (
 	"context"
-	"github.com/sagernet/sing-box/option"
 	"os"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/hiddify/sunset" //H
 	"github.com/sagernet/sing-box/log"
+	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
 )
@@ -18,46 +18,47 @@ import (
 var _ adapter.OutboundManager = (*Manager)(nil)
 
 type Manager struct {
-	registry        adapter.OutboundRegistry
-	endpoint        adapter.EndpointManager
-	defaultTag      string
-	access          sync.RWMutex
-	outbounds       []adapter.Outbound
-	outboundByTag   map[string]adapter.Outbound
-	defaultOutbound adapter.Outbound
-	sortedOutbounds []adapter.Outbound
-	sortedStale     bool           // H: an outbound was added or removed after Initialize, before the start
-	scope           *adapter.Scope // H: where outbounds created by hot reload are started
-	started         bool
+	registry         adapter.OutboundRegistry
+	endpoint         adapter.EndpointManager
+	defaultReference option.OutboundReference
+	references       map[referenceKey]*referenceBinding
+	pending          []*referenceBinding
+	initialized      bool // H: Initialize ran: sortedOutbounds, which says so upstream, is dropped after the start
+	access           sync.RWMutex
+	outbounds        []adapter.Outbound
+	outboundByTag    map[string]adapter.Outbound
+	defaultOutbound  adapter.Outbound
+	sortedOutbounds  []adapter.Outbound
+	sortedStale      bool           // H: an outbound was added or removed after Initialize, before the start
+	scope            *adapter.Scope // H: where outbounds created by hot reload are started
+	started          bool
 
 	insecure map[string]string          // H: why each outbound is not secure (option.InsecureReason)
 	sunsets  map[string]*sunset.Subject // H: the compatibility paths each outbound may take
 	servers  map[string]string          // H: the server each outbound connects to (option.ServerAddress)
 }
 
-func NewManager(registry adapter.OutboundRegistry, endpoint adapter.EndpointManager, defaultTag string) *Manager {
+func NewManager(registry adapter.OutboundRegistry, endpoint adapter.EndpointManager, defaultReference option.OutboundReference) *Manager {
 	return &Manager{
-		registry:      registry,
-		endpoint:      endpoint,
-		defaultTag:    defaultTag,
-		outboundByTag: make(map[string]adapter.Outbound),
-		insecure:      make(map[string]string),          //H
-		sunsets:       make(map[string]*sunset.Subject), //H
-		servers:       make(map[string]string),          //H
+		registry:         registry,
+		endpoint:         endpoint,
+		defaultReference: defaultReference,
+		references:       make(map[referenceKey]*referenceBinding),
+		outboundByTag:    make(map[string]adapter.Outbound),
+		insecure:         make(map[string]string),          //H
+		sunsets:          make(map[string]*sunset.Subject), //H
+		servers:          make(map[string]string),          //H
 	}
 }
 
 func (m *Manager) Initialize(defaultOutboundFallback func() (adapter.Outbound, error)) error {
 	m.access.Lock()
 	defer m.access.Unlock()
-	if m.defaultTag != "" && m.defaultOutbound == nil {
-		defaultEndpoint, loaded := m.endpoint.Get(m.defaultTag)
-		if !loaded {
-			return E.New("default outbound not found: ", m.defaultTag)
-		}
-		m.defaultOutbound = defaultEndpoint
+	defaultTag := m.defaultReference.Tag
+	if len(m.defaultReference.Parameters) > 0 {
+		m.registerReference(m.defaultReference, &defaultTag)
 	}
-	if m.defaultOutbound == nil {
+	if defaultTag == "" && m.defaultOutbound == nil {
 		directOutbound, err := defaultOutboundFallback()
 		if err != nil {
 			return E.Cause(err, "create direct outbound for fallback")
@@ -66,6 +67,20 @@ func (m *Manager) Initialize(defaultOutboundFallback func() (adapter.Outbound, e
 		m.outboundByTag[directOutbound.Tag()] = directOutbound
 		m.defaultOutbound = directOutbound
 	}
+	if len(m.pending) > 0 {
+		err := m.resolveReferences()
+		if err != nil {
+			return err
+		}
+	}
+	if defaultTag != "" && m.defaultOutbound == nil {
+		defaultOutbound, loaded := m.lookup(defaultTag)
+		if !loaded {
+			return E.New("default outbound not found: ", defaultTag)
+		}
+		m.defaultOutbound = defaultOutbound
+	}
+	m.initialized = true  //H
 	return m.sortLocked() //H
 }
 
@@ -181,9 +196,12 @@ func (m *Manager) Outbounds() []adapter.Outbound {
 
 func (m *Manager) Outbound(tag string) (adapter.Outbound, bool) {
 	m.access.RLock()
-	outbound, found := m.outboundByTag[tag]
-	m.access.RUnlock()
-	if found {
+	defer m.access.RUnlock()
+	return m.lookup(tag)
+}
+
+func (m *Manager) lookup(tag string) (adapter.Outbound, bool) {
+	if outbound, found := m.outboundByTag[tag]; found {
 		return outbound, true
 	}
 	return m.endpoint.Get(tag)
@@ -303,7 +321,7 @@ func (m *Manager) Create(ctx context.Context, router adapter.Router, logger log.
 	m.sunsets[tag] = sunsetSubject                   //H
 	m.servers[tag] = option.ServerAddress(options)   //H
 	m.sortedStale = m.sortedStale || !started        //H
-	if tag == m.defaultTag || (m.defaultTag == "" && m.defaultOutbound == nil) || m.defaultOutbound == existsOutbound && replaced {
+	if len(m.defaultReference.Parameters) == 0 && (tag == m.defaultReference.Tag || m.defaultReference.Tag == "" && m.defaultOutbound == nil) || m.defaultOutbound == existsOutbound && replaced {
 		m.defaultOutbound = outbound
 	}
 	m.access.Unlock()
@@ -319,7 +337,7 @@ func (m *Manager) Create(ctx context.Context, router adapter.Router, logger log.
 // SetDefaultTag changes the default outbound (route.final); used by hot reload. //H
 func (m *Manager) SetDefaultTag(tag string) error {
 	m.access.Lock()
-	m.defaultTag = tag
+	m.defaultReference = option.OutboundReference{Tag: tag}
 	if tag == "" {
 		m.access.Unlock()
 		return nil

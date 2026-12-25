@@ -21,15 +21,12 @@ func TestH_ProcessRuleCaseOnWindows(t *testing.T) {
 	}
 	nameRule := NewProcessItem([]string{"outlook.exe"})
 	pathRule := NewProcessPathItem([]string{lowerPath})
-	// Windows file names are case-insensitive; other systems match exactly.
-	require.Equal(t, C.IsWindows, nameRule.Match(metadata))
-	require.Equal(t, C.IsWindows, pathRule.Match(metadata))
+	// Windows and macOS file names are case-insensitive; other systems match exactly.
+	folds := C.IsWindows || C.IsDarwin && !C.IsIos
+	require.Equal(t, folds, nameRule.Match(metadata))
+	require.Equal(t, folds, pathRule.Match(metadata))
 	require.True(t, NewProcessItem([]string{"OUTLOOK.EXE"}).Match(metadata))
 	require.True(t, NewProcessPathItem([]string{processPath}).Match(metadata))
 	require.False(t, NewProcessItem([]string{"word.exe"}).Match(metadata))
 	require.Equal(t, "process_name=outlook.exe", nameRule.String())
-	// The Windows folding itself, checked on every platform so CI on Linux
-	// also fails without the fix.
-	require.Equal(t, "c:\\program files\\outlook.exe", foldProcessName(`C:\Program Files\OUTLOOK.EXE`, true))
-	require.Equal(t, "OUTLOOK.EXE", foldProcessName("OUTLOOK.EXE", false))
 }

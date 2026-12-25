@@ -92,8 +92,8 @@ type WARPEndpoint struct {
 
 func NewWARPEndpoint(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.WARPEndpointOptions) (adapter.Endpoint, error) {
 	var dependencies []string
-	if options.Detour != "" {
-		dependencies = append(dependencies, options.Detour)
+	if options.Detour.Tag != "" {
+		dependencies = append(dependencies, options.Detour.Tag)
 	}
 	if options.Profile.Detour != "" {
 		dependencies = append(dependencies, options.Profile.Detour)

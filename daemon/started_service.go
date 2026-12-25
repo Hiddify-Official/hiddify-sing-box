@@ -10,6 +10,7 @@ import (
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/dialer"
+	"github.com/sagernet/sing-box/common/leakcheck"
 	"github.com/sagernet/sing-box/common/networkquality"
 	"github.com/sagernet/sing-box/common/stun"
 	"github.com/sagernet/sing-box/common/trafficcontrol"
@@ -58,6 +59,8 @@ type StartedService struct {
 	// groupID          int
 	// systemProxyEnabled      bool
 	lifecycleAccess           sync.Mutex
+	leakCheck                 *leakcheck.Check
+	newLeakReporter           leakcheck.ReporterFactory
 	serviceAccess             sync.RWMutex
 	closed                    bool
 	startInterrupted          bool
@@ -92,6 +95,8 @@ type ServiceOptions struct {
 	OOMKillerDisabled bool
 	OOMMemoryLimit    uint64
 	ExtraServices     []adapter.LifecycleService //H
+	NewLeakReporter   leakcheck.ReporterFactory
+	ServerLeakCheck   *leakcheck.Check
 	// WorkingDirectory   string
 	// TempDirectory      string
 	// UserID             int
@@ -110,6 +115,7 @@ func NewStartedService(options ServiceOptions) *StartedService {
 		oomKillerDisabled: options.OOMKillerDisabled,
 		oomMemoryLimit:    options.OOMMemoryLimit,
 		extraServices:     options.ExtraServices, //H
+		leakCheck:         options.ServerLeakCheck,
 		// workingDirectory: options.WorkingDirectory,
 		// tempDirectory:    options.TempDirectory,
 		// userID:           options.UserID,
@@ -123,6 +129,10 @@ func NewStartedService(options ServiceOptions) *StartedService {
 		urlTestSubscriber:         observable.NewSubscriber[struct{}](1),
 		clashModeSubscriber:       observable.NewSubscriber[struct{}](1),
 		notificationSubscriber:    observable.NewSubscriber[*NotificationEvent](notificationQueueSize),
+	}
+	if s.leakCheck == nil {
+		s.leakCheck = new(leakcheck.Check)
+		s.newLeakReporter = options.NewLeakReporter
 	}
 	s.serviceStatusObserver = observable.NewObserver(s.serviceStatusSubscriber, 1)
 	s.logObserver = observable.NewObserver(s.logSubscriber, 64)
@@ -281,7 +291,7 @@ func (s *StartedService) followInstance(ctx context.Context, run func(ctx contex
 	}
 }
 
-func (s *StartedService) StartOrReloadService(ctx context.Context, profileContent string, options *OverrideOptions) error {
+func (s *StartedService) StartOrReloadService(ctx context.Context, profileContent string, options *OverrideOptions) (err error) {
 	s.interruptStart()
 	s.lifecycleAccess.Lock()
 	defer s.lifecycleAccess.Unlock()
@@ -301,7 +311,7 @@ func (s *StartedService) StartOrReloadService(ctx context.Context, profileConten
 			oomRecorder.BeginReload()
 			defer oomRecorder.EndReload()
 		}
-		_ = oldInstance.Close()
+		s.closeInstance(oldInstance)
 		runtimeDebug.FreeOSMemory()
 		s.serviceAccess.Lock()
 	}
@@ -314,6 +324,14 @@ func (s *StartedService) StartOrReloadService(ctx context.Context, profileConten
 		s.resetLogs()
 	}
 	s.serviceAccess.Unlock()
+	s.leakCheck.Start(s.newLeakReporter)
+	if s.newLeakReporter != nil {
+		defer func() {
+			if err != nil {
+				s.leakCheck.Finish(leakcheck.ReasonStartError)
+			}
+		}()
+	}
 	instance, err := s.newInstance(ctx, instanceCtx, cancelInstance, profileContent, options, oldInstance != nil)
 	s.serviceAccess.Lock()                //H
 	if err == nil && s.startInterrupted { //H: interrupted while the box was built: never start it
@@ -321,7 +339,7 @@ func (s *StartedService) StartOrReloadService(ctx context.Context, profileConten
 		s.cancelStarting = nil      //H
 		s.hStartInterrupted()       //H
 		s.serviceAccess.Unlock()    //H
-		_ = instance.Close()        //H
+		s.closeInstance(instance)   //H
 		runtimeDebug.FreeOSMemory() //H
 		return ErrStartInterrupted  //H
 	} //H
@@ -350,7 +368,7 @@ func (s *StartedService) StartOrReloadService(ctx context.Context, profileConten
 		s.instance = nil
 		s.hStartInterrupted() //H
 		s.serviceAccess.Unlock()
-		_ = instance.Close()
+		s.closeInstance(instance)
 		runtimeDebug.FreeOSMemory()
 		return ErrStartInterrupted //H
 	}
@@ -358,7 +376,7 @@ func (s *StartedService) StartOrReloadService(ctx context.Context, profileConten
 		s.instance = nil
 		s.updateStatusError(err)
 		s.serviceAccess.Unlock()
-		_ = instance.Close()
+		s.closeInstance(instance)
 		runtimeDebug.FreeOSMemory()
 		return err
 	}
@@ -381,6 +399,17 @@ func (s *StartedService) Close() {
 	s.notificationSubscriber.Close()
 }
 
+func (s *StartedService) closeInstance(instance *Instance) {
+	_ = s.hCloseInstance(instance) //H
+}
+
+// hCloseInstance is closeInstance with the error of the close. //H
+func (s *StartedService) hCloseInstance(instance *Instance) error {
+	stop := s.leakCheck.WatchClose()
+	defer stop()
+	return instance.Close()
+}
+
 func (s *StartedService) CloseService() error {
 	s.interruptStart()
 	s.lifecycleAccess.Lock()
@@ -398,14 +427,17 @@ func (s *StartedService) CloseService() error {
 	// in the host (a system proxy it failed to disable) may still be set
 	var err error
 	if instance != nil {
-		err = instance.Close()
+		err = s.hCloseInstance(instance) //H
 	}
 	s.serviceAccess.Lock()
 	s.startedAt = time.Time{}
 	s.updateStatus(ServiceStatus_IDLE)
 	s.serviceAccess.Unlock()
 	runtimeDebug.FreeOSMemory()
-	return err
+	if s.newLeakReporter != nil {
+		s.leakCheck.Finish(leakcheck.ReasonStop)
+	}
+	return err //H
 }
 
 func (s *StartedService) SetError(err error) {

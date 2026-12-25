@@ -105,7 +105,7 @@ func TestH_PsiphonProtocolModeRejected(t *testing.T) {
 func TestH_PsiphonProtocolModeFiltersTheChainedProtocols(t *testing.T) {
 	t.Parallel()
 	options := psiphonModeOptions("cdn", "")
-	options.Detour = "proxy"
+	options.Detour = option.OutboundReference{Tag: "proxy"}
 	config, err := buildConfig(options, defaultEstablishTunnelTimeout, "psiphon")
 	require.NoError(t, err)
 	for _, tunnelProtocol := range config.LimitTunnelProtocols {
@@ -127,13 +127,13 @@ func TestH_PsiphonObfuscatedServerListRootURL(t *testing.T) {
 func TestH_PsiphonInproxyNeedsTheFirstHop(t *testing.T) {
 	t.Parallel()
 	options := psiphonModeOptions("inproxy", "")
-	options.Detour = "proxy"
+	options.Detour = option.OutboundReference{Tag: "proxy"}
 	h := &Outbound{ctx: context.Background(), options: options, logger: log.NewNOPFactory().Logger()}
 	require.ErrorContains(t, h.checkInproxyFirstHop(), "first hop")
-	h.options.Detour = ""
+	h.options.Detour = option.OutboundReference{}
 	require.NoError(t, h.checkInproxyFirstHop())
 	h.options = psiphonModeOptions("cdn", "")
-	h.options.Detour = "proxy"
+	h.options.Detour = option.OutboundReference{Tag: "proxy"}
 	require.NoError(t, h.checkInproxyFirstHop(), "only in-proxy needs it")
 }
 

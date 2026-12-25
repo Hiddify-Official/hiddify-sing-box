@@ -3,7 +3,7 @@ package masque
 import (
 	"sync"
 
-	"github.com/sagernet/wireguard-go/tun"
+	tun "github.com/sagernet/sing-box/hiddify/tundevice"
 	"github.com/songgao/water"
 )
 

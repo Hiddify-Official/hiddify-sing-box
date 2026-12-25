@@ -10,6 +10,7 @@ import (
 	"github.com/sagernet/sing-box/adapter/outbound"
 	"github.com/sagernet/sing-box/hiddify/sunset"
 	"github.com/sagernet/sing-box/log"
+	"github.com/sagernet/sing-box/option"
 	N "github.com/sagernet/sing/common/network"
 
 	"github.com/stretchr/testify/require"
@@ -29,7 +30,7 @@ func TestH_ManagerSunsetWarnings(t *testing.T) {
 		}
 		return &managerTestOutbound{Adapter: outbound.NewAdapter("test", tag, []string{N.NetworkTCP}, nil)}, nil
 	})
-	manager := outbound.NewManager(registry, endpoint.NewManager(endpoint.NewRegistry()), "")
+	manager := outbound.NewManager(registry, endpoint.NewManager(endpoint.NewRegistry()), option.OutboundReference{})
 	create := func(tag string, watch bool) {
 		require.NoError(t, manager.Create(context.Background(), nil, log.NewNOPFactory().Logger(), tag, "test", &sunsetTestOptions{Watch: watch}))
 	}

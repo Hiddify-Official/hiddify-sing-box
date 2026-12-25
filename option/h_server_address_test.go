@@ -14,7 +14,7 @@ func TestH_ServerAddress(t *testing.T) {
 		{"wireguard, one peer", &WireGuardEndpointOptions{Peers: []WireGuardPeer{{Address: "203.0.113.5"}}}, "203.0.113.5"},
 		{"wireguard, two peers", &WireGuardEndpointOptions{Peers: []WireGuardPeer{{Address: "a"}, {Address: "b"}}}, ""},
 		{"awg, one peer", &AwgEndpointOptions{Peers: []AwgPeerOptions{{Address: "203.0.113.6"}}}, "203.0.113.6"},
-		{"group", &SelectorOutboundOptions{Outbounds: []string{"a"}}, ""},
+		{"group", &SelectorOutboundOptions{Outbounds: OutboundReferences("a")}, ""},
 		{"direct", &DirectOutboundOptions{}, ""},
 	}
 	for _, c := range cases {

@@ -87,7 +87,7 @@ func hURLTest(t *testing.T, options option.URLTestOutboundOptions, members ...*h
 	manager := &hOutboundManager{outbounds: map[string]adapter.Outbound{}}
 	for _, member := range members {
 		manager.outbounds[member.tag] = member
-		options.Outbounds = append(options.Outbounds, member.tag)
+		options.Outbounds = append(options.Outbounds, option.OutboundReference{Tag: member.tag})
 	}
 	if options.URL == "" && len(options.URLs) == 0 {
 		options.URL = "http://probe.test/generate_204"
@@ -206,6 +206,6 @@ func TestH_URLTestFailover(t *testing.T) {
 	group.group.CheckOutbounds(context.Background(), false)
 	require.Equal(t, "c", hSelected(group), "moved to the fastest when it failed")
 
-	_, err := NewURLTest(context.Background(), nil, log.NewNOPFactory().Logger(), "x", option.URLTestOutboundOptions{Outbounds: []string{"a"}, Mode: "unknown"})
+	_, err := NewURLTest(context.Background(), nil, log.NewNOPFactory().Logger(), "x", option.URLTestOutboundOptions{Outbounds: option.OutboundReferences("a"), Mode: "unknown"})
 	require.Error(t, err)
 }

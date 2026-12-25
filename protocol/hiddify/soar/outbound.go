@@ -137,7 +137,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if options.PreTestRecordType == "" {
 		options.PreTestRecordType = "a"
 	}
-	if options.Detour != "" {
+	if options.Detour.Tag != "" {
 		logger.Warn("soar: detour is not supported, the DNS queries go out directly")
 	}
 	explicit := make([]string, 0, len(options.Resolvers))
@@ -185,7 +185,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	// the resolver sockets go out like any outbound's (bind_interface, routing_mark, the
 	// platform's protect), or on a VPN their queries loop back into the tunnel
 	dialerOptions := options.DialerOptions
-	dialerOptions.Detour = ""
+	dialerOptions.Detour = option.OutboundReference{}
 	defaultDialer, err := dialer.NewDefault(ctx, dialerOptions)
 	if err != nil {
 		return nil, err

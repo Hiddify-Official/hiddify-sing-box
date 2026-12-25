@@ -21,8 +21,8 @@ Only the Tailscale endpoint fails. The core starts, and the other servers in the
 The endpoint stays down until the core starts again, or until a reload changes its options.
 
 There is one exception. A DERP server that checks its clients with this endpoint
-(`verify_client_endpoint`) does not start without it, and neither does the core: such a server would
-otherwise be open to everybody.
+(`verify_client_endpoint`) lets nobody in without it. When the endpoint failed before the server starts, the core does not start either and
+says why.
 
 ## A corrupt state file
 
@@ -39,19 +39,13 @@ endpoint fails with that error.
 
 ## The control connection uses port 443
 
-Tailscale talks to its control server first over port 80, in an unencrypted HTTP request, and tries
-port 443 only when that does not answer. Filtered networks block or recognize that request. The core
-therefore goes straight to port 443, inside TLS.
-
-This is on by default and needs no option. Port 80 is still used when `control_url` starts with
-`http://`. To get Tailscale's own order back, set the environment variable
-`TS_FORCE_NOISE_443=false` before the core starts. It applies to every Tailscale endpoint in the
-process.
+The control server is reached over port 443, inside TLS, and never over an unencrypted request on port 80, which filtered networks block or
+recognize. Since sing-box 1.15.0-beta.6 upstream's own client, [sing-tailscale](https://github.com/SagerNet/sing-tailscale), works this
+way; the environment variable `TS_FORCE_NOISE_443` has no effect any more. Port 80 is still used when `control_url` starts with `http://`.
 
 ## Files
 
 - `protocol/tailscale/h_start_failure.go`: the failed start and the corrupt state file
-- `protocol/tailscale/h_control.go`: port 443
 
 ## Sources and credits
 

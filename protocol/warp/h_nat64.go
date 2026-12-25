@@ -125,7 +125,7 @@ func checkNAT64(ctx context.Context, logger log.ContextLogger, mode string, opti
 		return nil
 	}
 	switch {
-	case options.Detour == "":
+	case options.Detour.Tag == "":
 		logger.WarnContext(ctx, "WARP: nat64 is not used without detour")
 	case options.Server != "" && !nat64Server(options.Server):
 		logger.WarnContext(ctx, "WARP: nat64 is not used with a server that is not an IP address")
@@ -139,7 +139,7 @@ func checkNAT64(ctx context.Context, logger log.ContextLogger, mode string, opti
 // endpoint has a detour.
 func (w *WARPEndpoint) nat64Routes(ctx context.Context, plan *peerPlan) {
 	settings, err := parseNAT64(w.options.NAT64)
-	if err != nil || settings.mode == nat64Off || w.options.Detour == "" || (w.options.Server != "" && !nat64Server(w.options.Server)) {
+	if err != nil || settings.mode == nat64Off || w.options.Detour.Tag == "" || (w.options.Server != "" && !nat64Server(w.options.Server)) {
 		return
 	}
 	direct, _ := netip.ParseAddr(plan.peer)
@@ -311,7 +311,7 @@ func (w *WARPEndpoint) nat64MASQUEPeer(ctx context.Context, v4 netip.Addr, port 
 	settings, err := parseNAT64(w.options.NAT64)
 	v4 = v4.Unmap()
 	useIPv6 := w.options.MASQUE != nil && w.options.MASQUE.UseIPv6
-	if err != nil || settings.mode == nat64Off || w.options.Detour == "" || useIPv6 || !v4.Is4() {
+	if err != nil || settings.mode == nat64Off || w.options.Detour.Tag == "" || useIPv6 || !v4.Is4() {
 		return netip.AddrPort{}, false
 	}
 	candidates, err := nat64.Candidates(settings.countries, settings.prefixes, w.nat64Seed())

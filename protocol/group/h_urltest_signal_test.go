@@ -45,7 +45,7 @@ func TestH_URLTestSignalsItsMove(t *testing.T) {
 	service.MustRegisterPtr(ctx, monitor)
 	defer monitor.Close()
 
-	created, err := NewURLTest(ctx, nil, logger, "auto", option.URLTestOutboundOptions{Outbounds: []string{"fast", "slow"}, URL: "http://probe.test/generate_204"})
+	created, err := NewURLTest(ctx, nil, logger, "auto", option.URLTestOutboundOptions{Outbounds: option.OutboundReferences("fast", "slow"), URL: "http://probe.test/generate_204"})
 	require.NoError(t, err)
 	group := created.(*URLTest)
 	group.outbound = manager

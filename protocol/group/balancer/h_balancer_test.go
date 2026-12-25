@@ -31,6 +31,13 @@ type fakeOutboundManager struct {
 	list []adapter.Outbound
 }
 
+func (fakeOutboundManager) BindReference(reference option.OutboundReference, tag *string) error {
+	if tag != nil {
+		*tag = reference.Tag
+	}
+	return nil
+}
+
 func (m *fakeOutboundManager) Outbounds() []adapter.Outbound { return m.list }
 func (m *fakeOutboundManager) Outbound(tag string) (adapter.Outbound, bool) {
 	for _, o := range m.list {

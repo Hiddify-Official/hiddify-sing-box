@@ -84,6 +84,9 @@ func (s *Box) HotReloadWithResult(ctx context.Context, options *option.Options) 
 	if err != nil {
 		return HotReloadResult{}, err
 	}
+	if !plan.result.IsEmpty() && s.hUsesDerivedOutbounds(options) {
+		return HotReloadResult{}, errDerivedOutbounds
+	}
 	if plan.result.LogLevel {
 		s.logFactory.SetLevel(plan.logLevel)
 	}
@@ -134,7 +137,7 @@ func CheckHotReload(ctx context.Context, oldOptions, newOptions option.Options) 
 
 	oldRoute, newRoute := common.PtrValueOrDefault(oldOptions.Route), common.PtrValueOrDefault(newOptions.Route)
 	for _, route := range []*option.RouteOptions{&oldRoute, &newRoute} {
-		route.Rules, route.RuleSet, route.Final = nil, nil, ""
+		route.Rules, route.RuleSet, route.Final = nil, nil, option.OutboundReference{}
 	}
 	keys, err = changedKeys(ctx, &oldRoute, &newRoute)
 	if err != nil {
@@ -373,7 +376,7 @@ func outboundDependencies(content []byte) []string {
 		switch v := value.(type) {
 		case map[string]any:
 			for key, field := range v {
-				if detour, ok := field.(string); ok && key == "detour" && detour != "" {
+				if detour := referenceTag(field); key == "detour" && detour != "" {
 					dependencies = append(dependencies, detour)
 				} else {
 					walk(field)
@@ -389,6 +392,15 @@ func outboundDependencies(content []byte) []string {
 	return append(dependencies, stringList(content, "outbounds")...)
 }
 
+// referenceTag is the tag of an outbound reference: a tag, or an object with one and parameters.
+func referenceTag(field any) string {
+	if reference, isObject := field.(map[string]any); isObject {
+		field = reference["tag"]
+	}
+	tag, _ := field.(string)
+	return tag
+}
+
 // stringList returns a top-level string list field (a group's members).
 func stringList(content []byte, key string) []string {
 	var fields map[string]any
@@ -398,7 +410,7 @@ func stringList(content []byte, key string) []string {
 	values, _ := fields[key].([]any)
 	var list []string
 	for _, value := range values {
-		if tag, ok := value.(string); ok {
+		if tag := referenceTag(value); tag != "" {
 			list = append(list, tag)
 		}
 	}
@@ -552,7 +564,7 @@ func planHotReload(ctx context.Context, oldOptions, newOptions option.Options) (
 	}
 	plan.ruleSetsNew = ruleSetsChanged
 	plan.result.RouteRules = ruleSetsChanged || rulesChanged
-	plan.result.RouteFinal = oldRoute.Final != newRoute.Final
+	plan.result.RouteFinal = oldRoute.Final.Tag != newRoute.Final.Tag
 
 	oldDNS, newDNS := common.PtrValueOrDefault(oldOptions.DNS), common.PtrValueOrDefault(newOptions.DNS)
 	dnsRulesChanged, err := contentChanged(ctx, oldDNS.Rules, newDNS.Rules)
@@ -732,7 +744,7 @@ func (s *Box) applyHotReload(ctx context.Context, plan *hotReloadPlan) error {
 	// also when the outbounds changed under the same final: the default holds the instance, and
 	// replacing an endpoint does not tell the outbound manager, so it kept the closed one
 	if plan.result.RouteFinal || !plan.result.Outbounds.IsEmpty() {
-		if err := s.outbound.SetDefaultTag(newRoute.Final); err != nil {
+		if err := s.outbound.SetDefaultTag(newRoute.Final.Tag); err != nil {
 			return err
 		}
 	}

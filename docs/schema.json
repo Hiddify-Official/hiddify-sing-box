@@ -918,8 +918,7 @@
           "type": "string"
         },
         "external_ui_download_detour": {
-          "type": "string",
-          "x-tag-reference": "outbound"
+          "$ref": "#/$defs/OutboundReference"
         },
         "secret": {
           "type": "string",
@@ -990,8 +989,7 @@
           "$ref": "#/$defs/OutboundTLSOptions"
         },
         "detour": {
-          "type": "string",
-          "x-tag-reference": "outbound"
+          "$ref": "#/$defs/OutboundReference"
         },
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
@@ -2253,8 +2251,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -2467,8 +2464,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -2656,8 +2652,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -2824,8 +2819,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -2961,8 +2955,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -3111,8 +3104,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -3296,8 +3288,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -3450,8 +3441,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -3631,8 +3621,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -3761,8 +3750,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -3894,8 +3882,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -4061,8 +4048,7 @@
       "type": "object",
       "properties": {
         "detour": {
-          "type": "string",
-          "x-tag-reference": "outbound"
+          "$ref": "#/$defs/OutboundReference"
         },
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
@@ -4278,8 +4264,7 @@
               }
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -4446,8 +4431,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -4595,16 +4579,30 @@
               "maximum": 4294967295
             },
             "ike_proposals": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             },
             "esp_proposals": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             },
             "post_quantum": {
               "type": "string",
@@ -4835,16 +4833,30 @@
               "maximum": 4294967295
             },
             "ike_proposals": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             },
             "esp_proposals": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             },
             "post_quantum": {
               "type": "string",
@@ -4963,10 +4975,17 @@
               "x-sensitive": true
             },
             "advertise_routes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/IPPrefix"
-              }
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/IPPrefix"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IPPrefix"
+                  }
+                }
+              ]
             },
             "dns": {
               "anyOf": [
@@ -4982,10 +5001,17 @@
               ]
             },
             "split_dns_domains": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -5003,8 +5029,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -5192,6 +5217,9 @@
                 "plain"
               ]
             },
+            "disable_capsule_context_id": {
+              "type": "boolean"
+            },
             "capsule_include_context_id": {
               "type": "boolean"
             },
@@ -5210,10 +5238,17 @@
               "x-sensitive": true
             },
             "advertise_routes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/IPPrefix"
-              }
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/IPPrefix"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IPPrefix"
+                  }
+                }
+              ]
             },
             "udp_timeout": {
               "$ref": "#/$defs/Duration"
@@ -5422,10 +5457,17 @@
               "x-sensitive": true
             },
             "advertise_routes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/IPPrefix"
-              }
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/IPPrefix"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IPPrefix"
+                  }
+                }
+              ]
             },
             "idle_timeout": {
               "$ref": "#/$defs/Duration"
@@ -5480,8 +5522,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -5772,8 +5813,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -6466,8 +6506,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -6849,10 +6888,17 @@
               "x-sensitive": true
             },
             "advertise_routes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/IPPrefix"
-              }
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/IPPrefix"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IPPrefix"
+                  }
+                }
+              ]
             },
             "users": {
               "type": "array",
@@ -6918,8 +6964,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -7048,10 +7093,17 @@
               "type": "boolean"
             },
             "advertise_routes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/IPPrefix"
-              }
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/IPPrefix"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IPPrefix"
+                  }
+                }
+              ]
             },
             "advertise_exit_node": {
               "type": "boolean"
@@ -7061,6 +7113,86 @@
               "items": {
                 "type": "string"
               }
+            },
+            "derp_dialer": {
+              "$ref": "#/$defs/DialerOptions"
+            },
+            "derp_region": {
+              "type": "integer"
+            },
+            "derp_servers": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "server": {
+                          "type": "string",
+                          "x-sensitive": true
+                        },
+                        "server_port": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 65535
+                        },
+                        "stun_port": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 65535
+                        },
+                        "tls": {
+                          "$ref": "#/$defs/OutboundTLSOptions"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "server": {
+                            "type": "string",
+                            "x-sensitive": true
+                          },
+                          "server_port": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535
+                          },
+                          "stun_port": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535
+                          },
+                          "tls": {
+                            "$ref": "#/$defs/OutboundTLSOptions"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                }
+              ],
+              "x-sensitive": true
+            },
+            "disable_control_derp_servers": {
+              "type": "boolean"
+            },
+            "wireguard_dialer": {
+              "$ref": "#/$defs/DialerOptions"
             },
             "listen_port": {
               "type": "integer",
@@ -7216,8 +7348,7 @@
               "$ref": "#/$defs/WARPProfile"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -7529,8 +7660,7 @@
               "type": "boolean"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -7832,8 +7962,7 @@
           "$ref": "#/$defs/OutboundTLSOptions"
         },
         "detour": {
-          "type": "string",
-          "x-tag-reference": "outbound"
+          "$ref": "#/$defs/OutboundReference"
         },
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
@@ -8016,8 +8145,7 @@
               "$ref": "#/$defs/OutboundTLSOptions"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -8997,8 +9125,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -11330,51 +11457,78 @@
               "type": "integer"
             },
             "derp_servers": {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "host": {
-                        "type": "string",
-                        "x-sensitive": true
-                      },
-                      "ipv4": {
-                        "type": "string"
-                      },
-                      "ipv6": {
-                        "type": "string"
-                      },
-                      "derp_port": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 65535
-                      },
-                      "stun_port": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 65535
-                      },
-                      "cert_name": {
-                        "type": "string"
-                      }
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "string"
                     },
-                    "additionalProperties": false
+                    {
+                      "type": "object",
+                      "properties": {
+                        "server": {
+                          "type": "string",
+                          "x-sensitive": true
+                        },
+                        "server_port": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 65535
+                        },
+                        "stun_port": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 65535
+                        },
+                        "tls": {
+                          "$ref": "#/$defs/OutboundTLSOptions"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "server": {
+                            "type": "string",
+                            "x-sensitive": true
+                          },
+                          "server_port": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535
+                          },
+                          "stun_port": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535
+                          },
+                          "tls": {
+                            "$ref": "#/$defs/OutboundTLSOptions"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   }
-                ]
-              },
+                }
+              ],
               "x-sensitive": true
             },
             "http_client": {
               "$ref": "#/$defs/HTTPClientReference"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -12574,8 +12728,7 @@
           "maximum": 65535
         },
         "detour": {
-          "type": "string",
-          "x-tag-reference": "outbound"
+          "$ref": "#/$defs/OutboundReference"
         },
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
@@ -13360,10 +13513,17 @@
           "x-sensitive": true
         },
         "allowed_routes": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/IPPrefix"
-          }
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IPPrefix"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/IPPrefix"
+              }
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -13531,8 +13691,7 @@
           "maximum": 65535
         },
         "detour": {
-          "type": "string",
-          "x-tag-reference": "outbound"
+          "$ref": "#/$defs/OutboundReference"
         },
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
@@ -15834,8 +15993,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -16130,8 +16288,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -16280,8 +16437,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -16406,8 +16562,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -16638,8 +16793,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -16838,8 +16992,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -17039,8 +17192,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -17288,8 +17440,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -17558,8 +17709,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -17772,8 +17922,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -18002,8 +18151,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -18256,8 +18404,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -18430,8 +18577,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -18661,8 +18807,7 @@
               ]
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -18844,13 +18989,11 @@
             "outbounds": {
               "type": "array",
               "items": {
-                "type": "string",
-                "x-tag-reference": "outbound"
+                "$ref": "#/$defs/OutboundReference"
               }
             },
             "default": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "interrupt_exist_connections": {
               "type": "boolean"
@@ -18871,8 +19014,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -19061,8 +19203,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -19273,8 +19414,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -19423,8 +19563,7 @@
                   "const": 4
                 },
                 "detour": {
-                  "type": "string",
-                  "x-tag-reference": "outbound"
+                  "$ref": "#/$defs/OutboundReference"
                 },
                 "finalmask": {
                   "$ref": "#/$defs/FinalMaskOptions"
@@ -19601,8 +19740,7 @@
                   "const": 6
                 },
                 "detour": {
-                  "type": "string",
-                  "x-tag-reference": "outbound"
+                  "$ref": "#/$defs/OutboundReference"
                 },
                 "finalmask": {
                   "$ref": "#/$defs/FinalMaskOptions"
@@ -19774,8 +19912,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -19957,8 +20094,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -20149,8 +20285,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -20416,8 +20551,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -20601,51 +20735,78 @@
               "type": "integer"
             },
             "derp_servers": {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "host": {
-                        "type": "string",
-                        "x-sensitive": true
-                      },
-                      "ipv4": {
-                        "type": "string"
-                      },
-                      "ipv6": {
-                        "type": "string"
-                      },
-                      "derp_port": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 65535
-                      },
-                      "stun_port": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 65535
-                      },
-                      "cert_name": {
-                        "type": "string"
-                      }
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "string"
                     },
-                    "additionalProperties": false
+                    {
+                      "type": "object",
+                      "properties": {
+                        "server": {
+                          "type": "string",
+                          "x-sensitive": true
+                        },
+                        "server_port": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 65535
+                        },
+                        "stun_port": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 65535
+                        },
+                        "tls": {
+                          "$ref": "#/$defs/OutboundTLSOptions"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "server": {
+                            "type": "string",
+                            "x-sensitive": true
+                          },
+                          "server_port": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535
+                          },
+                          "stun_port": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535
+                          },
+                          "tls": {
+                            "$ref": "#/$defs/OutboundTLSOptions"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   }
-                ]
-              },
+                }
+              ],
               "x-sensitive": true
             },
             "http_client": {
               "$ref": "#/$defs/HTTPClientReference"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -20765,8 +20926,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -20904,8 +21064,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -21068,8 +21227,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -21218,8 +21376,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -21443,8 +21600,7 @@
             "outbounds": {
               "type": "array",
               "items": {
-                "type": "string",
-                "x-tag-reference": "outbound"
+                "$ref": "#/$defs/OutboundReference"
               }
             },
             "url": {
@@ -21492,8 +21648,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -21665,8 +21820,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -21856,8 +22010,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -22072,8 +22225,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -22326,6 +22478,26 @@
         }
       },
       "additionalProperties": false
+    },
+    "OutboundReference": {
+      "anyOf": [
+        {
+          "type": "string",
+          "x-tag-reference": "outbound"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tag": {
+              "type": "string",
+              "x-tag-reference": "outbound"
+            }
+          },
+          "required": [
+            "tag"
+          ]
+        }
+      ]
     },
     "OutboundTLSOptions": {
       "type": "object",
@@ -22752,8 +22924,7 @@
           }
         },
         "final": {
-          "type": "string",
-          "x-tag-reference": "outbound"
+          "$ref": "#/$defs/OutboundReference"
         },
         "find_process": {
           "type": "boolean"
@@ -23488,8 +23659,7 @@
               "const": "route"
             },
             "outbound": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "override_address": {
               "type": "string"
@@ -23633,8 +23803,7 @@
               "const": "bypass"
             },
             "outbound": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "override_address": {
               "type": "string"
@@ -24168,8 +24337,8 @@
                 {
                   "type": "string",
                   "examples": [
-                    "http://sing-box-dashboard.sagernet.org/",
-                    "https://sing-box-dashboard.sagernet.org/"
+                    "http://sing-box-dashboard.sagernet.org",
+                    "https://sing-box-dashboard.sagernet.org"
                   ]
                 },
                 {
@@ -24177,8 +24346,8 @@
                   "items": {
                     "type": "string",
                     "examples": [
-                      "http://sing-box-dashboard.sagernet.org/",
-                      "https://sing-box-dashboard.sagernet.org/"
+                      "http://sing-box-dashboard.sagernet.org",
+                      "https://sing-box-dashboard.sagernet.org"
                     ]
                   }
                 }
@@ -24360,8 +24529,7 @@
                           "$ref": "#/$defs/OutboundTLSOptions"
                         },
                         "detour": {
-                          "type": "string",
-                          "x-tag-reference": "outbound"
+                          "$ref": "#/$defs/OutboundReference"
                         },
                         "finalmask": {
                           "$ref": "#/$defs/FinalMaskOptions"
@@ -24553,8 +24721,7 @@
                             "$ref": "#/$defs/OutboundTLSOptions"
                           },
                           "detour": {
-                            "type": "string",
-                            "x-tag-reference": "outbound"
+                            "$ref": "#/$defs/OutboundReference"
                           },
                           "finalmask": {
                             "$ref": "#/$defs/FinalMaskOptions"
@@ -25176,8 +25343,7 @@
               "type": "string"
             },
             "detour": {
-              "type": "string",
-              "x-tag-reference": "outbound"
+              "$ref": "#/$defs/OutboundReference"
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
@@ -25521,8 +25687,7 @@
           "maximum": 65535
         },
         "detour": {
-          "type": "string",
-          "x-tag-reference": "outbound"
+          "$ref": "#/$defs/OutboundReference"
         },
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
@@ -26925,6 +27090,9 @@
       "type": "object",
       "properties": {
         "name": {
+          "type": "string"
+        },
+        "tag": {
           "type": "string"
         },
         "address": {

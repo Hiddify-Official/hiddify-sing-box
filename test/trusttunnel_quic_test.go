@@ -92,7 +92,7 @@ func TestTrustTunnelQUICSelf(t *testing.T) {
 						RuleAction: option.RuleAction{
 							Action: C.RuleActionTypeRoute,
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "trusttunnel-out",
+								Outbound: option.OutboundReference{Tag: "trusttunnel-out"},
 							},
 						},
 					},

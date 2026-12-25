@@ -26,7 +26,7 @@ const (
 	reuseProbeRetryInterval = time.Minute
 	reuseDemoteFailureLimit = 3
 
-	defaultTCPKeepaliveTimeout = 60 * time.Second //H: was 10 s, a new connection for almost every page; see TestH_SharedConnectionIdleLimit
+	defaultTCPKeepaliveTimeout = 60 * time.Second //H: of a server that names none; upstream had 10 s, then no limit; see TestH_SharedConnectionIdleLimit
 
 	reuseProbeQueryIdA uint16 = 1
 	reuseProbeQueryIdB uint16 = 2
@@ -475,8 +475,8 @@ func (m *queryMultiplexer) dialConn(ctx context.Context) (*multiplexConn, error)
 	if err != nil {
 		return nil, err
 	}
-	mConn := &multiplexConn{Conn: conn}
-	if m.options.tcpKeepalive {
+	mConn := &multiplexConn{Conn: conn} //H
+	if m.options.tcpKeepalive {         //H
 		mConn.keepaliveTimeout.Store(int64(defaultTCPKeepaliveTimeout))
 		mConn.expiresAt.Store(monotonicNow() + int64(defaultTCPKeepaliveTimeout))
 	}

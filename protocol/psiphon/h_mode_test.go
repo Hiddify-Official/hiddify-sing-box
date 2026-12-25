@@ -34,7 +34,7 @@ func TestH_PsiphonMode(t *testing.T) {
 	t.Parallel()
 	behind := func(mode string) option.PsiphonOutboundOptions {
 		options := hModeOptions(mode)
-		options.Detour = "select"
+		options.Detour = option.OutboundReference{Tag: "select"}
 		return options
 	}
 
@@ -165,7 +165,7 @@ func TestH_PsiphonNoticeTrail(t *testing.T) {
 func TestH_PsiphonDescribeConfig(t *testing.T) {
 	t.Parallel()
 	behind := option.PsiphonOutboundOptions{}
-	behind.Detour = "select"
+	behind.Detour = option.OutboundReference{Tag: "select"}
 	described := describeConfig(hModeConfig(t, behind))
 	require.Contains(t, described, "tactics off")
 	require.Contains(t, described, "CDN scan off")

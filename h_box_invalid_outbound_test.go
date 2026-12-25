@@ -71,7 +71,7 @@ func TestHInvalidOutboundOnlyGroupsLeftFails(t *testing.T) {
 				brokenVLESSOutbound("my-vless"),
 				{Type: C.TypeDirect, Tag: "direct"},
 				{Type: C.TypeBlock, Tag: "block"},
-				{Type: C.TypeSelector, Tag: "select", Options: &option.SelectorOutboundOptions{Outbounds: []string{"my-vless", "direct"}}},
+				{Type: C.TypeSelector, Tag: "select", Options: &option.SelectorOutboundOptions{Outbounds: option.OutboundReferences("my-vless", "direct")}},
 			},
 		},
 	})

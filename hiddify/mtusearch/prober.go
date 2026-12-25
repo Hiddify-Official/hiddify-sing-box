@@ -44,6 +44,11 @@ func (p *Prober) Filter(bufs [][]byte, offset int) [][]byte {
 	return bufs
 }
 
+// Take reports whether packet is an echo reply to a probe, and tells its sender. A nil Prober takes none.
+func (p *Prober) Take(packet []byte) bool {
+	return p != nil && p.take(packet)
+}
+
 // take reports an echo reply to a probe, and tells its sender.
 func (p *Prober) take(packet []byte) bool {
 	var icmp []byte

@@ -52,7 +52,8 @@ func hDetourGroup(t *testing.T, outbounds map[string]adapter.Outbound, detours .
 	for index, detour := range detours {
 		member := hMember(string(rune('a'+index)), nil)
 		member.detour = detour
-		detourDialer := dialer.NewDetour(manager, detour, true)
+		detourDialer, err := dialer.NewDetour(manager, option.OutboundReference{Tag: detour}, true)
+		require.NoError(t, err)
 		member.exchange = func(ctx context.Context, message *mDNS.Msg) (*mDNS.Msg, error) {
 			conn, err := detourDialer.DialContext(ctx, N.NetworkTCP, M.ParseSocksaddr("1.1.1.1:53"))
 			if err != nil {

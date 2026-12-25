@@ -60,7 +60,7 @@ func TestH_DefaultRuleTunnelMatch(t *testing.T) {
 			RuleAction: option.RuleAction{
 				Action: C.RuleActionTypeRoute,
 				RouteOptions: option.RouteActionOptions{
-					Outbound: "tunnel",
+					Outbound: option.OutboundReference{Tag: "tunnel"},
 				},
 			},
 		},
@@ -85,7 +85,7 @@ func TestH_DefaultRuleTunnelInvert(t *testing.T) {
 			},
 			RuleAction: option.RuleAction{
 				Action:       C.RuleActionTypeRoute,
-				RouteOptions: option.RouteActionOptions{Outbound: "direct"},
+				RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "direct"}},
 			},
 		},
 	}, false)
@@ -128,10 +128,10 @@ func TestH_HeadlessRuleTunnelMatch(t *testing.T) {
 
 func TestH_RouteActionOverrideTunnelDestination(t *testing.T) {
 	t.Parallel()
-	action, err := NewRuleAction(log.NewNOPFactory().NewLogger("router"), option.RuleAction{
+	action, err := NewRuleAction(context.Background(), log.NewNOPFactory().NewLogger("router"), option.RuleAction{
 		Action: C.RuleActionTypeRoute,
 		RouteOptions: option.RouteActionOptions{
-			Outbound: "tunnel",
+			Outbound: option.OutboundReference{Tag: "tunnel"},
 			RawRouteOptionsActionOptions: option.RawRouteOptionsActionOptions{
 				OverrideTunnelDestination: hTunnelUUIDB,
 			},
@@ -143,7 +143,7 @@ func TestH_RouteActionOverrideTunnelDestination(t *testing.T) {
 	require.Equal(t, hTunnelUUIDB, route.OverrideTunnelDestination)
 	require.Contains(t, route.String(), "override-tunnel-destination="+hTunnelUUIDB)
 
-	optionsAction, err := NewRuleAction(log.NewNOPFactory().NewLogger("router"), option.RuleAction{
+	optionsAction, err := NewRuleAction(context.Background(), log.NewNOPFactory().NewLogger("router"), option.RuleAction{
 		Action: C.RuleActionTypeRouteOptions,
 		RouteOptionsOptions: option.RouteOptionsActionOptions{
 			OverrideTunnelDestination: hTunnelUUIDC,

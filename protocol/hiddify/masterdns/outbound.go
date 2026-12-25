@@ -188,8 +188,8 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
-	socketControl, _ := defaultDialer.UDPListenerControl()
-	if options.Detour != "" {
+	socketControl := defaultDialer.UDPListenerControl()
+	if options.Detour.Tag != "" {
 		logger.Warn("masterdns: detour is not supported, the DNS queries go out directly")
 	}
 

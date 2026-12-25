@@ -10,6 +10,7 @@ import (
 
 	"github.com/sagernet/quic-go"
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/option"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 
@@ -64,7 +65,8 @@ func TestH_DetourUDPHasReadDeadline(t *testing.T) {
 	conn := &hNoDeadlineConn{PacketConn: socket, closed: make(chan struct{})}
 	defer close(conn.closed)
 	manager := &hFakeOutboundManager{byTag: map[string]adapter.Outbound{"proxy": &hNoDeadlineOutbound{conn: conn}}}
-	detour := NewDetour(manager, "proxy", false)
+	detour, err := NewDetour(manager, option.OutboundReference{Tag: "proxy"}, false)
+	require.NoError(t, err)
 	destination := M.ParseSocksaddrHostPort("192.0.2.1", 443)
 	dials := map[string]func(ctx context.Context) error{
 		"DialContext": func(ctx context.Context) error {

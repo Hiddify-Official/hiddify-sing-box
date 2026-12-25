@@ -117,6 +117,13 @@ type hDetourManager struct {
 	outbounds map[string]adapter.Outbound
 }
 
+func (hDetourManager) BindReference(reference option.OutboundReference, tag *string) error {
+	if tag != nil {
+		*tag = reference.Tag
+	}
+	return nil
+}
+
 func (m *hDetourManager) Outbound(tag string) (adapter.Outbound, bool) {
 	outbound, loaded := m.outbounds[tag]
 	return outbound, loaded
@@ -151,7 +158,7 @@ func hWARPBehind(t *testing.T, detour string, outbounds ...adapter.Outbound) *WA
 	ctx = service.ContextWith[adapter.NetworkManager](ctx, hNoNetwork{})
 	ctx = service.ContextWith[adapter.DNSRouter](ctx, hFixedDNS{})
 	options := option.WARPEndpointOptions{Mode: modeAuto, WARPConfig: hWARPConfig(t, hWARPConfigJSON)}
-	options.Detour = detour
+	options.Detour = option.OutboundReference{Tag: detour}
 	options.Server, options.ServerPort = "162.159.192.1", 2408 // the test profile names its peer by domain
 	ep := hNewWARP(t, ctx, options)
 	ep.registerWith = func(kind string) (*warpProfile, error) {

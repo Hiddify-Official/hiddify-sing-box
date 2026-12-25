@@ -5,7 +5,7 @@ import (
 	"encoding"
 	stdjson "encoding/json"
 	xbadoption "github.com/sagernet/sing-box/common/xray/json/badoption"
-	hiddify "github.com/sagernet/wireguard-go/hiddify"
+	hiddify "github.com/sagernet/sing-wireguard/hiddify"
 	"net/netip"
 	"reflect"
 	"slices"
