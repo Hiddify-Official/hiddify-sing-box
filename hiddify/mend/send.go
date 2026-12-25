@@ -1,0 +1,215 @@
+package mend
+
+import (
+	"encoding/binary"
+	"math"
+	"math/rand/v2"
+	"net"
+	"sync"
+	"time"
+)
+
+const (
+	tailWait  = 3 * time.Millisecond // after the last packet, before the repairs of what no repair covers yet
+	rateFloor = 0.01                 // repairs for each packet when nothing is lost
+	rateMost  = 1.5
+	windowMin = 16
+
+	startLoss     = 0.05 // assumed until the receiver tells
+	lostForGoodOK = 0.001
+)
+
+var packets = sync.Pool{New: func() any { return new([maxWire]byte) }}
+
+// sending is one direction of a session, at its sender.
+type sending struct {
+	conn    *Conn
+	to      net.Addr
+	sealer  *sealer
+	touched time.Time
+
+	access    sync.Mutex
+	window    [windowMax]*symbol
+	next      uint32 // the number of the next packet
+	credit    float64
+	uncovered int // packets since the last repair
+	last      time.Time
+	timer     *time.Timer
+	armed     bool
+	closed    bool
+
+	loss, margin                                      float64
+	rate                                              float64
+	fedCounter, fedReceived, fedLost, fedDelivered    uint64
+	seenCounter                                       uint64
+	statPackets, statRepairs, statTail, statLossTimes uint64
+}
+
+func newSending(conn *Conn, to net.Addr) *sending {
+	s := &sending{conn: conn, to: to, sealer: newSealer(conn.sendKeys), loss: startLoss, margin: 1}
+	s.next = rand.Uint32()
+	s.setRate()
+	return s
+}
+
+// setRate is what mends the loss: as many repairs as packets are lost on average, and margin times the spread of that
+// in a window.
+func (s *sending) setRate() {
+	p := min(s.loss, 0.6)
+	s.rate = min(rateMost, max(rateFloor, p/(1-p)+s.margin*2*math.Sqrt(p*(1-p)/64)))
+}
+
+// covers is how many packets a repair covers: several repairs have to cover each packet.
+func (s *sending) covers() int {
+	return min(windowMax, max(windowMin, int(4/s.rate)))
+}
+
+func (s *sending) send(payload []byte) error {
+	packet := packets.Get().(*[maxWire]byte)
+	defer packets.Put(packet)
+	n := copy(packet[headerSize:], payload)
+	s.access.Lock()
+	defer s.access.Unlock()
+	number := s.next
+	s.next++
+	slot := &s.window[number%windowMax]
+	if *slot == nil {
+		*slot = newSymbol()
+	}
+	(*slot).set(payload)
+	s.uncovered++
+	s.statPackets++
+	_, err := s.conn.PacketConn.WriteTo(s.sealer.seal(packet[:headerSize+n], kindData, number), s.to)
+	s.last = time.Now()
+	s.touched = s.last
+	for s.credit += s.rate; s.credit >= 1; s.credit-- {
+		s.repair(s.covers())
+	}
+	if !s.armed && s.uncovered > 0 && !s.closed {
+		s.armed = true
+		if s.timer == nil {
+			s.timer = time.AfterFunc(tailWait, s.tail)
+		} else {
+			s.timer.Reset(tailWait)
+		}
+	}
+	return err
+}
+
+// repair sends a combination of the last count packets. s.access is held.
+func (s *sending) repair(count int) {
+	first := s.next - uint32(count)
+	for count > 1 && s.window[first%windowMax] == nil { // the session is young
+		first++
+		count--
+	}
+	sum := newSymbol()
+	sum.size = 0
+	seed := uint16(rand.Uint32())
+	for number := first; number != s.next; number++ {
+		sum.add(coefficient(seed, number), s.window[number%windowMax])
+	}
+	packet := packets.Get().(*[maxWire]byte)
+	body := packet[headerSize:]
+	body[0] = byte(count)
+	binary.BigEndian.PutUint16(body[1:], seed)
+	n := copy(body[repairHead:], sum.data[:sum.size])
+	sum.free()
+	_, _ = s.conn.PacketConn.WriteTo(s.sealer.seal(packet[:headerSize+repairHead+n], kindRepair, first), s.to)
+	packets.Put(packet)
+	s.uncovered = 0
+	s.statRepairs++
+}
+
+// tail covers the last packets of a burst, which no later repair does.
+func (s *sending) tail() {
+	s.access.Lock()
+	defer s.access.Unlock()
+	if s.closed || s.uncovered == 0 {
+		s.armed = false
+		return
+	}
+	if wait := tailWait - time.Since(s.last); wait > 0 {
+		s.timer.Reset(wait)
+		return
+	}
+	s.armed = false
+	covered := s.uncovered
+	for range tailRepairs(covered, s.loss) {
+		s.repair(min(windowMax, max(covered, windowMin)))
+		s.statTail++
+	}
+	s.uncovered = 0
+	s.credit = 0
+}
+
+// tailRepairs is how many repairs leave fewer than 2 in 1000 of count packets unmended, up to 4 and a third.
+func tailRepairs(count int, loss float64) int {
+	if loss < 0.0005 {
+		return 0
+	}
+	most := 4 + count/3
+	for repairs := 1; repairs < most; repairs++ {
+		if tooMany(count+repairs, repairs, loss) < 0.002 {
+			return repairs
+		}
+	}
+	return most
+}
+
+// tooMany is the chance that more than allowed of n packets are lost.
+func tooMany(n, allowed int, loss float64) float64 {
+	term, sum := math.Pow(1-loss, float64(n)), 0.0
+	for k := 0; k <= allowed; k++ {
+		sum += term
+		term *= float64(n-k) / float64(k+1) * loss / (1 - loss)
+	}
+	return 1 - sum
+}
+
+// feedback takes what the receiver tells.
+func (s *sending) feedback(counter uint64, body []byte) {
+	if len(body) < feedbackSize {
+		return
+	}
+	highest, received := uint40(body), uint40(body[5:])
+	lost, delivered := uint64(binary.BigEndian.Uint32(body[10:])), uint64(binary.BigEndian.Uint32(body[14:]))
+	s.access.Lock()
+	defer s.access.Unlock()
+	if counter <= s.seenCounter || highest > s.sealer.counter.Load() || highest < s.fedCounter+40 {
+		return // an old one, or it tells of too few
+	}
+	s.seenCounter = counter
+	sample := max(0, 1-float64(received-s.fedReceived)/float64(highest-s.fedCounter))
+	if s.fedCounter == 0 {
+		s.loss = sample
+	} else if sample > s.loss {
+		s.loss += (sample - s.loss) / 2
+	} else {
+		s.loss += (sample - s.loss) / 10
+	}
+	if passed := delivered - s.fedDelivered + lost - s.fedLost; passed > 0 {
+		if float64(lost-s.fedLost)/float64(passed) > lostForGoodOK {
+			s.margin = min(4, s.margin*1.3)
+		} else {
+			s.margin = max(0.5, s.margin*0.98)
+		}
+	}
+	s.fedCounter, s.fedReceived, s.fedLost, s.fedDelivered = highest, received, lost, delivered
+	s.setRate()
+}
+
+func (s *sending) close() {
+	s.access.Lock()
+	defer s.access.Unlock()
+	s.closed = true
+	if s.timer != nil {
+		s.timer.Stop()
+	}
+	for i, packet := range s.window {
+		if packet != nil {
+			packet.free()
+			s.window[i] = nil
+		}
+	}
+}

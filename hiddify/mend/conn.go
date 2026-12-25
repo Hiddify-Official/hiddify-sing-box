@@ -1,0 +1,235 @@
+package mend
+
+import (
+	"encoding/binary"
+	"net"
+	"net/netip"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/sagernet/sing/common/buf"
+	M "github.com/sagernet/sing/common/metadata"
+	"github.com/sagernet/sing/common/pipe"
+)
+
+const (
+	queueSize   = 2048
+	idleMost    = 2 * time.Minute
+	sessionMost = 65536
+)
+
+type arrived struct {
+	packet *buf.Buffer
+	from   net.Addr
+}
+
+// Conn is a UDP socket whose packets are mended. Both ends need one, with the same password.
+type Conn struct {
+	net.PacketConn
+	sendKeys, receiveKeys *keys
+
+	access    sync.RWMutex
+	sendings  map[netip.AddrPort]*sending
+	receivers map[uint64]*receiving
+
+	queue        chan arrived
+	readDeadline pipe.Deadline
+	readOnce     sync.Once
+	readErr      error
+	done         chan struct{}
+	closeOnce    sync.Once
+}
+
+func NewConn(conn net.PacketConn, password string, server bool) (*Conn, error) {
+	send, receive, err := newKeys(password, server)
+	if err != nil {
+		return nil, err
+	}
+	if socket, ok := conn.(interface {
+		SetReadBuffer(int) error
+		SetWriteBuffer(int) error
+	}); ok { // no more is read ahead than the kernel holds
+		_ = socket.SetReadBuffer(7 << 20)
+		_ = socket.SetWriteBuffer(7 << 20)
+	}
+	return &Conn{
+		PacketConn: conn, sendKeys: send, receiveKeys: receive,
+		sendings: make(map[netip.AddrPort]*sending), receivers: make(map[uint64]*receiving),
+		queue: make(chan arrived, queueSize), readDeadline: pipe.MakeDeadline(), done: make(chan struct{}),
+	}, nil
+}
+
+func addressOf(addr net.Addr) netip.AddrPort {
+	if udp, ok := addr.(*net.UDPAddr); ok {
+		address := udp.AddrPort()
+		return netip.AddrPortFrom(address.Addr().Unmap(), address.Port())
+	}
+	return M.SocksaddrFromNet(addr).Unwrap().AddrPort()
+}
+
+func (c *Conn) sending(to net.Addr) *sending {
+	address := addressOf(to)
+	c.access.RLock()
+	s := c.sendings[address]
+	c.access.RUnlock()
+	if s != nil {
+		return s
+	}
+	c.access.Lock()
+	defer c.access.Unlock()
+	if s = c.sendings[address]; s == nil {
+		c.sweep()
+		s = newSending(c, to)
+		c.sendings[address] = s
+	}
+	return s
+}
+
+// WriteTo sends p, which is mended on the way. A packet that is too large is dropped, as on a path it does not fit: MTU
+// discovery then finds the size.
+func (c *Conn) WriteTo(p []byte, to net.Addr) (int, error) {
+	if len(p) > MaxPayload {
+		return len(p), nil
+	}
+	if err := c.sending(to).send(p); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+func (c *Conn) sendFeedback(r *receiving) {
+	c.access.RLock()
+	s := c.sendings[addressOf(r.from)]
+	c.access.RUnlock()
+	if s == nil {
+		if s = c.sending(r.from); s == nil {
+			return
+		}
+	}
+	packet := packets.Get().(*[maxWire]byte)
+	defer packets.Put(packet)
+	body := packet[headerSize:]
+	putUint40(body, r.highest)
+	putUint40(body[5:], r.received)
+	binary.BigEndian.PutUint32(body[10:], r.lost)
+	binary.BigEndian.PutUint32(body[14:], r.delivered)
+	_, _ = c.PacketConn.WriteTo(s.sealer.seal(packet[:headerSize+feedbackSize], kindFeedback, 0), r.from)
+}
+
+func (c *Conn) readLoop() {
+	defer close(c.done)
+	buffer := make([]byte, 65536)
+	for {
+		n, from, err := c.PacketConn.ReadFrom(buffer)
+		if err != nil {
+			c.readErr = err
+			return
+		}
+		h, body, err := c.receiveKeys.open(buffer[:n])
+		if err != nil {
+			continue
+		}
+		if h.kind == kindFeedback {
+			c.access.RLock()
+			s := c.sendings[addressOf(from)]
+			c.access.RUnlock()
+			if s != nil {
+				s.feedback(h.counter, body)
+			}
+			// it is one of the peer's packets, which the peer counts as sent
+			if r := c.receivers[h.sender]; r != nil {
+				r.take(h, nil, from)
+			}
+			continue
+		}
+		r := c.receivers[h.sender] // written by this goroutine alone
+		if r == nil {
+			if len(c.receivers) >= sessionMost {
+				continue
+			}
+			r = newReceiving(c)
+			c.access.Lock()
+			c.sweep()
+			for sender, old := range c.receivers {
+				if time.Since(old.touched) > idleMost { // touched is written by this goroutine
+					delete(c.receivers, sender)
+					old.close()
+				}
+			}
+			c.receivers[h.sender] = r
+			c.access.Unlock()
+		}
+		r.take(h, body, from)
+	}
+}
+
+// pass gives a packet to the reader; like a socket, it drops what the reader does not take in time.
+func (c *Conn) pass(payload []byte, from net.Addr) {
+	packet := buf.NewSize(len(payload))
+	_, _ = packet.Write(payload)
+	select {
+	case c.queue <- arrived{packet, from}:
+	default:
+		packet.Release()
+	}
+}
+
+func (c *Conn) ReadFrom(p []byte) (int, net.Addr, error) {
+	c.readOnce.Do(func() { go c.readLoop() })
+	select {
+	case a := <-c.queue:
+		n := copy(p, a.packet.Bytes())
+		a.packet.Release()
+		return n, a.from, nil
+	default:
+	}
+	select {
+	case a := <-c.queue:
+		n := copy(p, a.packet.Bytes())
+		a.packet.Release()
+		return n, a.from, nil
+	case <-c.readDeadline.Wait():
+		return 0, nil, os.ErrDeadlineExceeded
+	case <-c.done:
+		return 0, nil, c.readErr
+	}
+}
+
+func (c *Conn) SetReadDeadline(t time.Time) error { c.readDeadline.Set(t); return nil }
+
+func (c *Conn) SetDeadline(t time.Time) error {
+	c.readDeadline.Set(t)
+	return c.PacketConn.SetWriteDeadline(t)
+}
+
+// sweep forgets the sessions at rest. c.access is held; the receivers are only swept from the goroutine that reads.
+func (c *Conn) sweep() {
+	now := time.Now()
+	for address, s := range c.sendings {
+		s.access.Lock()
+		idle := !s.last.IsZero() && now.Sub(s.last) > idleMost
+		s.access.Unlock()
+		if idle {
+			delete(c.sendings, address)
+			s.close()
+		}
+	}
+}
+
+func (c *Conn) Close() error {
+	err := c.PacketConn.Close()
+	c.closeOnce.Do(func() {
+		c.readOnce.Do(func() { c.readErr = net.ErrClosed; close(c.done) })
+		<-c.done
+		c.access.Lock()
+		defer c.access.Unlock()
+		for _, s := range c.sendings {
+			s.close()
+		}
+		for _, r := range c.receivers {
+			r.close()
+		}
+	})
+	return err
+}
