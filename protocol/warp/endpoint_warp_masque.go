@@ -116,24 +116,36 @@ func registerMASQUE(ctx context.Context, self string, profile *option.WARPProfil
 	return config, err
 }
 
-// autoMASQUE is how auto mode connects over MASQUE: as an Aether link does, which gets through where WARP's own
-// server name does not. A leg that carries no data goes on to the next endpoint and name.
-func autoMASQUE() option.MASQUEConnectOptions {
-	return option.MASQUEConnectOptions{
-		ServerNames: []string{
-			"www.cloudflare.com", "cdnjs.cloudflare.com", "imagedelivery.net", "static.cloudflareinsights.com",
-			"developers.cloudflare.com", "blog.cloudflare.com", "speed.cloudflare.com", "dash.cloudflare.com",
-		},
-		Opener:    "auto",
-		DataCheck: &option.MASQUEDataCheckOptions{Enabled: true},
+// masqueServerNames are common names on Cloudflare. WARP takes any, and filters block its own.
+var masqueServerNames = []string{
+	"www.cloudflare.com", "cdnjs.cloudflare.com", "imagedelivery.net", "static.cloudflareinsights.com",
+	"developers.cloudflare.com", "blog.cloudflare.com", "speed.cloudflare.com", "dash.cloudflare.com",
+}
+
+// masqueDefaults fills in what a masque block does not say, with how an Aether link connects, which gets through
+// where WARP's own server name and a bare QUIC handshake do not. hiddify-core gives each profile a block, so a block
+// alone must not turn these off; opener "off", a server name and data_check do.
+func masqueDefaults(block *option.WARPMASQUEOptions) option.WARPMASQUEOptions {
+	var options option.WARPMASQUEOptions
+	if block != nil {
+		options = *block
 	}
+	if options.ServerName == "" && len(options.ServerNames) == 0 && !options.TLS.DisableSNI {
+		options.ServerNames = masqueServerNames
+	}
+	if options.Opener == "" {
+		options.Opener = "auto"
+	}
+	if options.DataCheck == nil {
+		options.DataCheck = &option.MASQUEDataCheckOptions{Enabled: true}
+	}
+	return options
 }
 
 // masqueOptions are the settings of the MASQUE tunnel, from the warp endpoint's.
 func masqueOptions(options option.WARPEndpointOptions) option.MASQUEOutboundOptions {
-	if options.MASQUE == nil { // auto mode without a masque block
-		options.MASQUE = &option.WARPMASQUEOptions{MASQUEConnectOptions: autoMASQUE()}
-	}
+	block := masqueDefaults(options.MASQUE)
+	options.MASQUE = &block
 	return option.MASQUEOutboundOptions{
 		DialerOptions:            options.DialerOptions,
 		MASQUEOutboundTLSOptions: options.MASQUE.TLS,

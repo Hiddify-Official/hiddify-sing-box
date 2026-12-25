@@ -392,6 +392,10 @@ WARP.
 
 ### In the `warp` endpoint
 
+What the `masque` block of a `warp` endpoint does not say is set for a filtered line, as an Aether link connects:
+`opener` is `auto`, `server_names` are eight common names on Cloudflare when no server name is given, and `data_check` is
+on. `opener: "off"`, a `server_name` or `data_check: {"enabled": false}` turn each off.
+
 `server_names`, `server_name_labels`, `refused_retries`, `opener`, `opener_wait`,
 `opener_refresh`, `data_check`, `stall_timeout`, `disable_connection_id`, `handshake_detour`, `handshake_detour_timeout`,
 `handoff_timeout`, `handoff_try`, `handoff_settle` and `tls.disable_sni` go in the warp

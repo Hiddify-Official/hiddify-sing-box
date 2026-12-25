@@ -28,7 +28,18 @@ type hDataTunnel struct {
 	outbound.Adapter
 	status atomic.Value
 	dial   func(ctx context.Context, destination M.Socksaddr) (net.Conn, error)
+	// cutAfter packets nothing passes any more; never when 0
+	cutAfter, packets atomic.Int32
 }
+
+type hCountingConn struct {
+	net.Conn
+	tunnel *hDataTunnel
+}
+
+func (c *hCountingConn) Write(p []byte) (int, error)      { c.tunnel.packets.Add(1); return len(p), nil }
+func (c *hCountingConn) SetWriteDeadline(time.Time) error { return nil }
+func (c *hCountingConn) Close() error                     { return nil }
 
 func hNewDataTunnel(dial func(ctx context.Context, destination M.Socksaddr) (net.Conn, error)) *hDataTunnel {
 	tunnel := &hDataTunnel{Adapter: outbound.NewAdapter("test", "tunnel", []string{N.NetworkTCP}, nil), dial: dial}
@@ -42,7 +53,13 @@ func (t *hDataTunnel) traffic(sent, received int64) {
 
 func (t *hDataTunnel) IpcGet() (string, error) { return t.status.Load().(string), nil }
 
-func (t *hDataTunnel) DialContext(ctx context.Context, _ string, destination M.Socksaddr) (net.Conn, error) {
+func (t *hDataTunnel) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
+	if network == N.NetworkUDP {
+		return &hCountingConn{tunnel: t}, nil
+	}
+	if after := t.cutAfter.Load(); after > 0 && t.packets.Load() >= after {
+		return hSilent(ctx, destination)
+	}
 	return t.dial(ctx, destination)
 }
 
@@ -108,6 +125,10 @@ func TestH_CheckData(t *testing.T) {
 			}
 		})
 	}
+	cut := hNewDataTunnel(hServes("200 OK", dataCheckDownload, dataCheckDownload))
+	cut.cutAfter.Store(110)
+	require.ErrorContains(t, checkData(context.Background(), cut), "cut off within", "the download alone passes")
+
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	require.ErrorIs(t, checkData(ctx, hNewDataTunnel(hSilent)), context.Canceled)
