@@ -245,6 +245,8 @@ WARP روی MASQUE شما را با MASQUE، پروتکلی که اپ‌های �
 
 ### در endpoint ‏`warp`
 
+آنچه بلوک `masque` در endpoint ‏`warp` نگفته باشد برای خط فیلترشده تنظیم می‌شود، همان‌طور که لینک Aether وصل می‌شود: `opener` برابر `auto` است، اگر نام سروری داده نشده باشد `server_names` هشت نام رایج روی کلادفلر است، و `data_check` روشن است. `opener: "off"`، یک `server_name` یا `data_check: {"enabled": false}` هر کدام را خاموش می‌کند.
+
 `server_names`، `server_name_labels`، `refused_retries`، `opener`، `opener_wait`، `opener_refresh`، `data_check`، `stall_timeout`، `disable_connection_id`، `handshake_detour`، `handshake_detour_timeout`، `handoff_timeout`، `handoff_try`، `handoff_settle` و `tls.disable_sni` در بلوک `masque` در endpoint ‏warp هم قرار می‌گیرند، با همین معنا، و وقتی آن endpoint ‏MASQUE را اجرا می‌کند (`mode` برابر `masque`، یا `auto` وقتی MASQUE را برگزیند) اعمال می‌شوند. `handshake_detour` نمی‌تواند خود endpoint ‏warp باشد.
 
 نکته‌ها:

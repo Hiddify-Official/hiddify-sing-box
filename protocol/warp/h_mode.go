@@ -38,6 +38,7 @@ const (
 	// mode the tunnels race again.
 	healthInterval       = time.Minute
 	healthAfter          = 3 * time.Minute
+	silenceInterval      = 10 * time.Second // of a tunnel that is up, see cutOff
 	profileCheckInterval = 10 * time.Minute
 
 	// autoConfirmWait is how long the tunnel auto mode chose has to connect: an answer to one
@@ -256,7 +257,7 @@ func (w *WARPEndpoint) confirmAuto(session *warpSession, mode string) {
 	problem := "did not connect"
 	if inner != nil {
 		var err error
-		if mode != modeMASQUE || w.options.MASQUE != nil && (w.options.MASQUE.DataCheck == nil || !w.options.MASQUE.DataCheck.Enabled) {
+		if mode != modeMASQUE || w.options.MASQUE != nil && w.options.MASQUE.DataCheck != nil && !w.options.MASQUE.DataCheck.Enabled {
 			err = checkData(session.ctx, inner)
 		}
 		if ended(session.done) {
@@ -451,6 +452,8 @@ func (w *WARPEndpoint) watchHealth(session *warpSession) {
 	done := session.done
 	ticker := time.NewTicker(healthInterval)
 	defer ticker.Stop()
+	silenceTicker := time.NewTicker(silenceInterval)
+	defer silenceTicker.Stop()
 	var (
 		notReadySince, lastCheck time.Time
 		silence                  cutOff
@@ -459,13 +462,9 @@ func (w *WARPEndpoint) watchHealth(session *warpSession) {
 		select {
 		case <-done:
 			return
-		case <-ticker.C:
-		}
-		now := time.Now()
-		if adapter.IsReady(w) {
-			notReadySince = time.Time{}
-			if w.mode != modeAuto && !w.scannerEnabled() {
-				continue // there is nothing to move to
+		case <-silenceTicker.C:
+			if !adapter.IsReady(w) || w.mode != modeAuto && !w.scannerEnabled() { // or there is nothing to move to
+				continue
 			}
 			if err := silence.check(session.ctx, w); err != nil {
 				if w.mode == modeAuto {
@@ -474,6 +473,12 @@ func (w *WARPEndpoint) watchHealth(session *warpSession) {
 				}
 				w.confirmEndpoint(session, w.activeMode())
 			}
+			continue
+		case <-ticker.C:
+		}
+		now := time.Now()
+		if adapter.IsReady(w) {
+			notReadySince = time.Time{}
 			continue
 		}
 		if notReadySince.IsZero() {

@@ -27,8 +27,11 @@ import (
 // only then. When nothing comes, auto mode goes on without it, and the scanner without its endpoint and noise.
 // Only silence counts: a server that refuses or sends less shows that the tunnel carries data.
 //
-// A tunnel that worked may be cut off later. When packets go out and none come in for a minute, it is checked
-// again.
+// Some lines cut a tunnel after 100 to 120 packets towards the server, and a download of that size may just pass. So
+// the tunnel then has to outlast more packets than that (see transport/masque/h_flow_check.go, which does it for
+// MASQUE).
+//
+// A tunnel that worked may be cut off later. When packets go out and none come in for a while, it is checked again.
 
 const dataCheckDownload = 100 << 10 // small packets still pass on some connections that stall
 
@@ -43,6 +46,10 @@ var (
 	dataCheckIdle = 6 * time.Second // how long nothing may come in
 	dataCheckMost = 15 * time.Second
 	dataCheckPoll = 200 * time.Millisecond
+	// the packets of outlasts, which go to an address for documentation: nobody answers them
+	dataCheckPackets = 200
+	dataCheckPause   = 2 * time.Millisecond
+	dataCheckNobody  = netip.MustParseAddrPort("192.0.2.1:53")
 	// dataCheckEndpoints is how many endpoints without data the scanner replaces, one after the other.
 	dataCheckEndpoints = 6
 	// raceAgainAfter is the wait after all tunnels failed, doubled each time up to raceAgainMost.
@@ -50,8 +57,55 @@ var (
 	raceAgainMost  = 5 * time.Minute
 )
 
-// checkData downloads through inner. It fails when nothing comes in, or when the download stalls.
+// checkData downloads through inner, and then sees that inner outlasts more packets. It fails when nothing comes in,
+// or when the download stalls.
 func checkData(ctx context.Context, inner adapter.Outbound) error {
+	if err := checkDownload(ctx, inner); err != nil {
+		return err
+	}
+	return outlasts(ctx, inner)
+}
+
+// outlasts sends dataCheckPackets small packets through inner, and then wants a connection to one of the targets.
+func outlasts(ctx context.Context, inner adapter.Outbound) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	packets, err := inner.DialContext(ctx, N.NetworkUDP, M.SocksaddrFromNetIP(dataCheckNobody))
+	if err != nil {
+		return ctx.Err() // it carries no UDP to there, which the download did not need
+	}
+	defer packets.Close()
+	_ = packets.SetWriteDeadline(time.Now().Add(dataCheckIdle))
+	ticker := time.NewTicker(dataCheckPause)
+	defer ticker.Stop()
+	for range dataCheckPackets {
+		_, _ = packets.Write(make([]byte, 32))
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+	accepted := make(chan struct{}, len(dataCheckTargets))
+	for _, target := range dataCheckTargets {
+		go func() {
+			if conn, err := inner.DialContext(ctx, N.NetworkTCP, M.SocksaddrFromNetIP(target)); err == nil {
+				conn.Close()
+				accepted <- struct{}{}
+			}
+		}()
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-accepted:
+		return nil
+	case <-time.After(dataCheckIdle):
+		return E.New("it was cut off within ", dataCheckPackets, " packets")
+	}
+}
+
+func checkDownload(ctx context.Context, inner adapter.Outbound) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var (
