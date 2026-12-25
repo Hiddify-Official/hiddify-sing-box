@@ -88,7 +88,7 @@ func TestBrutalShadowsocks(t *testing.T) {
 							Action: C.RuleActionTypeRoute,
 
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "ss-out",
+								Outbound: option.OutboundReference{Tag: "ss-out"},
 							},
 						},
 					},
@@ -187,7 +187,7 @@ func TestBrutalTrojan(t *testing.T) {
 							Action: C.RuleActionTypeRoute,
 
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "ss-out",
+								Outbound: option.OutboundReference{Tag: "ss-out"},
 							},
 						},
 					},
@@ -270,7 +270,7 @@ func TestBrutalVMess(t *testing.T) {
 							Action: C.RuleActionTypeRoute,
 
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "ss-out",
+								Outbound: option.OutboundReference{Tag: "ss-out"},
 							},
 						},
 					},
@@ -384,7 +384,7 @@ func TestBrutalVLESS(t *testing.T) {
 							Action: C.RuleActionTypeRoute,
 
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "ss-out",
+								Outbound: option.OutboundReference{Tag: "ss-out"},
 							},
 						},
 					},

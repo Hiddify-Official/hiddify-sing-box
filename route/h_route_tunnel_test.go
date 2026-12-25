@@ -53,7 +53,7 @@ func TestH_MatchRuleTunnelSource(t *testing.T) {
 				},
 				RuleAction: option.RuleAction{
 					Action:       C.RuleActionTypeRoute,
-					RouteOptions: option.RouteActionOptions{Outbound: "other"},
+					RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "other"}},
 				},
 			},
 		},
@@ -65,7 +65,7 @@ func TestH_MatchRuleTunnelSource(t *testing.T) {
 				},
 				RuleAction: option.RuleAction{
 					Action:       C.RuleActionTypeRoute,
-					RouteOptions: option.RouteActionOptions{Outbound: "tunnel"},
+					RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "tunnel"}},
 				},
 			},
 		},
@@ -103,7 +103,7 @@ func TestH_MatchRuleOverrideTunnelDestination(t *testing.T) {
 				},
 				RuleAction: option.RuleAction{
 					Action:       C.RuleActionTypeRoute,
-					RouteOptions: option.RouteActionOptions{Outbound: "tunnel"},
+					RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "tunnel"}},
 				},
 			},
 		},

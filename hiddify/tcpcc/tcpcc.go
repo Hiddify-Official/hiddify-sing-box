@@ -1,0 +1,39 @@
+// Package tcpcc chooses the congestion control of TCP sockets. The system's own (Cubic, nearly everywhere) takes each
+// lost packet for congestion: with 2 % of the packets lost it sends 1 Mbit/s on a line of 100, and BBR 90. So sockets
+// use BBR where the system has it: on Linux and Android, without root when BBR is loaded, and with root the kernel
+// loads it. Apple's systems and Windows let no app choose.
+package tcpcc
+
+import (
+	"net/netip"
+	"strings"
+	"syscall"
+
+	"github.com/sagernet/sing/common/control"
+)
+
+const (
+	Default = "bbr"
+	System  = "system" // leaves the system's
+)
+
+// Control sets algorithm on each TCP socket; Default, where there is one, when it is empty. A socket to or on this
+// machine itself keeps the system's: nothing is lost there, and BBR costs more.
+func Control(algorithm string) control.Func {
+	if algorithm == System {
+		return nil
+	}
+	return func(network, address string, conn syscall.RawConn) error {
+		if !strings.HasPrefix(network, "tcp") {
+			return nil
+		}
+		if target, err := netip.ParseAddrPort(address); err == nil && target.Addr().Unmap().IsLoopback() {
+			return nil
+		}
+		if algorithm == "" {
+			_ = set(conn, Default) // the system may not have it
+			return nil
+		}
+		return set(conn, algorithm)
+	}
+}

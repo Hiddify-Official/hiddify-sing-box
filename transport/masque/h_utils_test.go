@@ -16,7 +16,7 @@ import (
 
 	"github.com/sagernet/quic-go"
 	M "github.com/sagernet/sing/common/metadata"
-	wgTun "github.com/sagernet/wireguard-go/tun"
+	wgTun "github.com/sagernet/sing-box/hiddify/tundevice"
 	"github.com/stretchr/testify/require"
 )
 

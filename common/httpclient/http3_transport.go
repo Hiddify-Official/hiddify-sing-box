@@ -13,6 +13,7 @@ import (
 	"github.com/sagernet/quic-go"
 	"github.com/sagernet/quic-go/http3"
 	"github.com/sagernet/sing-box/common/tls"
+	"github.com/sagernet/sing-box/hiddify/quicbbr" //H
 	"github.com/sagernet/sing-box/option"
 	qtls "github.com/sagernet/sing-quic"
 	E "github.com/sagernet/sing/common/exceptions"
@@ -54,6 +55,7 @@ func newHTTP3RoundTripper(
 				conn.Close()
 				return nil, err
 			}
+			quicbbr.Use(quicConn) //H
 			go func() {
 				<-quicConn.Context().Done()
 				conn.Close()

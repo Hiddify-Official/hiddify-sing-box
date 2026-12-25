@@ -45,7 +45,7 @@ func hResolveRouter(t *testing.T, dns hDNS) *Router {
 				}},
 				RuleAction: option.RuleAction{
 					Action:       C.RuleActionTypeRoute,
-					RouteOptions: option.RouteActionOptions{Outbound: "direct"},
+					RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "direct"}},
 				},
 			},
 		},
@@ -55,7 +55,7 @@ func hResolveRouter(t *testing.T, dns hDNS) *Router {
 				RawDefaultRule: option.RawDefaultRule{Domain: badoption.Listable[string]{"example.com"}},
 				RuleAction: option.RuleAction{
 					Action:       C.RuleActionTypeRoute,
-					RouteOptions: option.RouteActionOptions{Outbound: "proxy"},
+					RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "proxy"}},
 				},
 			},
 		},

@@ -111,7 +111,7 @@ func newMASQUEScanner(ctx context.Context, logger log.ContextLogger, key string,
 	}
 	// the store shared by the scanners that reach the network directly, where the scores kept
 	// under the profile's key before join the others
-	scanner.store = edgescan.OpenScannerStore(ctx, options.Detour, key+"/edge-scanner")
+	scanner.store = edgescan.OpenScannerStore(ctx, options.Detour.Tag, key+"/edge-scanner")
 	scanner.store.Adopt(edgescan.KindWARPMASQUE, key+"/warp-scanner")
 	scanner.book = scanner.store.Book(edgescan.KindWARPMASQUE)
 	_, lastHTTP3 := scanner.store.LastWay(wayKey(false))
@@ -203,7 +203,7 @@ func (s *masqueScanner) roundKey(http2 bool, exclude []netip.AddrPort) string {
 // one for a deep search, which goes on after the start. Behind another proxy there is no limit but
 // the round's own end (see edgescan.Search).
 func (s *masqueScanner) roundTimeout() time.Duration {
-	if !edgescan.Direct(s.ctx, s.options.Detour) {
+	if !edgescan.Direct(s.ctx, s.options.Detour.Tag) {
 		return 0
 	}
 	timeout, deep := edgescan.SearchLimit(searchOptions(s.options.Scanner), false)
@@ -260,7 +260,7 @@ func (s *masqueScanner) use(results []warpscan.Result, http2 bool, noise string)
 // same time share one search (see edgescan.Store.Do).
 func (s *masqueScanner) search(http2 bool, exclude []netip.AddrPort, deepAsked bool) (net.Addr, error) {
 	timeout, deep := edgescan.SearchLimit(searchOptions(s.options.Scanner), deepAsked)
-	if !edgescan.Direct(s.ctx, s.options.Detour) {
+	if !edgescan.Direct(s.ctx, s.options.Detour.Tag) {
 		timeout, deep = -1, false // behind another proxy: one round, as before (see edgescan.Search)
 	}
 	run := func(ctx context.Context) (any, error) {
@@ -346,7 +346,7 @@ func (s *masqueScanner) scanRound(ctx context.Context, http2 bool, exclude []net
 		defaults.CIDRs = warpscan.MASQUEHTTP2CIDRs
 	}
 	var limit *warpscan.ProbeLimit // behind another proxy, the probes go out on that proxy's network
-	if edgescan.Direct(s.ctx, s.options.Detour) {
+	if edgescan.Direct(s.ctx, s.options.Detour.Tag) {
 		limit = warpscan.MASQUELimit(http2)
 	}
 	networkName := network.Name + versionSuffix(http2)

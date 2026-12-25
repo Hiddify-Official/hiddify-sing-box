@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"runtime"
 	"strings"
@@ -95,8 +96,11 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
 		logDebug:                 logFactory.Level() >= log.LevelDebug,
 		externalController:       options.ExternalController != "",
 		externalUIDownloadURL:    options.ExternalUIDownloadURL,
-		externalUIDownloadDetour: options.ExternalUIDownloadDetour,
 		cleaner:                  cleanup.Add(trafficManager.Clear),
+	}
+	err := adapter.BindOutboundReference(ctx, options.ExternalUIDownloadDetour, &s.externalUIDownloadDetour)
+	if err != nil {
+		return nil, err
 	}
 	s.urlTestHistory = service.PtrFromContext[urltest.HistoryStorage](ctx)
 	if s.urlTestHistory == nil {
@@ -118,7 +122,7 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
 		AllowPrivateNetwork: options.AccessControlAllowPrivateNetwork,
 		MaxAge:              300,
 	})
-	chiRouter.Use(cors.Handler)
+	chiRouter.Use(cors.Handler, webSocketOrigin)
 	chiRouter.Group(func(r chi.Router) {
 		r.Use(authentication(options.Secret))
 		r.Get("/", hello(options.ExternalUI != ""))
@@ -238,6 +242,21 @@ func (noopFlowTracker) CloseFlow(tun.FlowCloseReason) {}
 func (s *Server) RoutedFlow(ctx context.Context, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) tun.FlowTracker {
 	return noopFlowTracker{}
 }
+func webSocketOrigin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if r.Header.Get("Upgrade") == "websocket" && origin != "" && w.Header().Get("Access-Control-Allow-Origin") == "" {
+			originURL, err := url.Parse(origin)
+			if err != nil || !strings.EqualFold(originURL.Host, r.Host) {
+				render.Status(r, http.StatusForbidden)
+				render.JSON(w, r, ErrForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func authentication(serverSecret string) func(next http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		fn := func(w http.ResponseWriter, r *http.Request) {

@@ -6,7 +6,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
@@ -14,9 +13,9 @@ func (t *Endpoint) GetTailscaleCertificate(ctx context.Context, domain string, m
 	if !t.started.Load() {
 		return nil, nil, t.hNotReady() //H
 	}
-	certificatePEM, privateKeyPEM, err := common.Must1(t.server.LocalClient()).CertPairWithValidity(ctx, domain, minValidity)
+	pair, err := t.certificates.Get(ctx, domain, minValidity)
 	if err != nil {
 		return nil, nil, E.Cause(err, "tailscale certificate")
 	}
-	return certificatePEM, privateKeyPEM, nil
+	return pair.CertificatePEM, pair.PrivateKeyPEM, nil
 }

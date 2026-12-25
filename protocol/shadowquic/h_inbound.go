@@ -65,7 +65,7 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 	if serverName == "" && upstreamAddress.IsFqdn() {
 		serverName = upstreamAddress.Fqdn
 	}
-	upstreamDialer, err := dialer.New(ctx, option.DialerOptions{Detour: upstream.Detour}, upstreamAddress.IsFqdn())
+	upstreamDialer, err := dialer.New(ctx, option.DialerOptions{Detour: option.OutboundReference{Tag: upstream.Detour}}, upstreamAddress.IsFqdn())
 	if err != nil {
 		return nil, E.Cause(err, "jls_upstream")
 	}

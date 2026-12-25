@@ -2,6 +2,7 @@ package wireguard
 
 import (
 	"context"
+	"io"
 	"net"
 	"net/netip"
 	"sync"
@@ -13,19 +14,33 @@ import (
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/common/iponly"
 	C "github.com/sagernet/sing-box/constant"
-	"github.com/sagernet/sing-box/hiddify/peeruser"
+	"github.com/sagernet/sing-box/experimental/deprecated"
+	"github.com/sagernet/sing-box/hiddify/devicelife"   //H
+	"github.com/sagernet/sing-box/hiddify/peerfallback" //H
+	"github.com/sagernet/sing-box/hiddify/peeruser"     //H
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/service/oomkiller"
-	"github.com/sagernet/sing-box/transport/wireguard"
+	"github.com/sagernet/sing-box/service/powerreport"
+	"github.com/sagernet/sing-box/transport/device"
 	"github.com/sagernet/sing-tun"
+	"github.com/sagernet/sing-tun/gtcpip/header"
+	"github.com/sagernet/sing-wireguard"
+	"github.com/sagernet/sing-wireguard/hiddify" //H
+	"github.com/sagernet/sing-wireguard/udp"
 	"github.com/sagernet/sing/common"
+	"github.com/sagernet/sing/common/buf"
 	"github.com/sagernet/sing/common/bufio"
+	"github.com/sagernet/sing/common/control" //H
 	E "github.com/sagernet/sing/common/exceptions"
 	"github.com/sagernet/sing/common/logger"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
+	"github.com/sagernet/sing/common/x/list"
 	"github.com/sagernet/sing/service"
+	"github.com/sagernet/sing/service/pause"
+
+	"go4.org/netipx"
 )
 
 var (
@@ -49,14 +64,55 @@ type Endpoint struct {
 	localAddresses []netip.Prefix
 	system         bool
 	network        adapter.NetworkManager
-	peerUsers      *peeruser.Users //H
-	endpoint       *wireguard.Endpoint
+	outboundDialer N.Dialer
+	udpDialer      *dialer.DefaultDialer
+	privateKey     [32]byte
+	listenPort     uint16
+	workers        int
+	peers          []peerConfig
+	legacyRouting  bool
+	hasDomainPeer  bool
+	deviceOptions  device.Options
+	device         device.Device
+	wgDevice       *wireguard.Device[struct{}]
+	link           *udp.Link[struct{}]
+	pause          pause.Manager
+	pauseCallback  *list.Element[pause.Callback]
+	stateAccess    sync.Mutex
+	active         bool
+	idle           atomic.Bool
 	onDemand       bool
 	bindAccess     sync.Mutex
 	started        atomic.Bool
+
+	noise        hiddify.FakePacketOptions                   //H: sent before each handshake initiation
+	peerUsers    *peeruser.Users                             //H
+	life         devicelife.Life                             //H
+	hClosed      atomic.Bool                                 //H
+	linkFailedAt atomic.Int64                                //H: see h_link_retry.go
+	detour       *detourDialer                               //H: nil without a detour, see h_detour.go
+	mtuDiscovery bool                                        //H
+	mtuProbe     *mtuProber                                  //H: nil without MTU discovery, see h_mtu_discovery.go
+	fallbackTo   []netip.AddrPort                            //H: the only peer's other addresses, see h_peer_fallback.go
+	fallback     *peerfallback.Fallback                      //H: nil without them
+	hEndpoints   []wireguard.Endpoint                        //H: of hPeers
+	hPeers       atomic.Pointer[[]*wireguard.Peer[struct{}]] //H: of the device, in the order of peers
+}
+
+type peerConfig struct {
+	tag      string
+	user     string //H
+	stack    *peerStack
+	options  wireguard.PeerOptions
+	address  M.Socksaddr
+	reserved [3]byte
 }
 
 func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.WireGuardEndpointOptions) (adapter.Endpoint, error) {
+	return newEndpoint(ctx, router, logger, tag, options) //H
+}
+
+func newEndpoint(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.WireGuardEndpointOptions) (*Endpoint, error) { //H
 	if options.AWG.IsAvailble() { //H: it was ignored, so the endpoint ran plain WireGuard
 		return nil, E.New(`the awg block is not read by "type": "wireguard", use "type": "awg"`) //H
 	} //H
@@ -72,11 +128,13 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		localAddresses: options.Address,
 		system:         options.System,
 		onDemand:       options.OnDemand,
+		listenPort:     options.ListenPort,
+		workers:        options.Workers,
+
+		noise:        options.Noise.FakePacket,                             //H
+		mtuDiscovery: options.MTUDiscovery == nil || *options.MTUDiscovery, //H: on unless false
 	}
-	ep.peerUsers = peeruser.New(common.Map(options.Peers, func(it option.WireGuardPeer) peeruser.Peer { //H
-		return peeruser.Peer{User: it.Username, AllowedIPs: it.AllowedIPs}
-	}))
-	if options.Detour != "" && options.ListenPort != 0 {
+	if options.Detour.Tag != "" && options.ListenPort != 0 {
 		return nil, E.New("`listen_port` is conflict with `detour`")
 	}
 	// H: let the kernel fragment WireGuard's UDP, as official WireGuard does; with DF a packet
@@ -93,19 +151,113 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
+	ep.outboundDialer = outboundDialer
+	if options.Detour.Tag == "" && options.FinalMask == nil { //H: a finalmask is the outbound dialer's
+		ep.udpDialer, err = dialer.NewDefault(ctx, options.DialerOptions)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if options.PrivateKey == "" {
+		return nil, E.New("missing private key")
+	}
+	ep.privateKey, err = wireguard.ParseKey(options.PrivateKey)
+	if err != nil {
+		return nil, E.Cause(err, "parse private key")
+	}
+	ep.legacyRouting = common.Any(options.Peers, func(peer option.WireGuardPeer) bool {
+		return peer.AllowedIPs != nil
+	})
+	if ep.legacyRouting {
+		deprecated.Report(ctx, deprecated.OptionWireGuardAllowedIPs)
+	}
+	peerTags := make(map[string]bool)
+	for peerIndex, rawPeer := range options.Peers {
+		if rawPeer.Tag != "" {
+			if ep.legacyRouting {
+				return nil, E.New("peer tag is not supported with allowed_ips")
+			}
+			if peerTags[rawPeer.Tag] {
+				return nil, E.New("duplicate WireGuard peer tag: ", rawPeer.Tag)
+			}
+			peerTags[rawPeer.Tag] = true
+		}
+		peer := peerConfig{
+			tag:  rawPeer.Tag,
+			user: rawPeer.Username, //H
+			options: wireguard.PeerOptions{
+				AllowedIPs:          rawPeer.AllowedIPs,
+				PersistentKeepalive: time.Duration(rawPeer.PersistentKeepaliveInterval) * time.Second,
+			},
+			address: M.ParseSocksaddrHostPort(rawPeer.Address, rawPeer.Port),
+		}
+		peer.options.PublicKey, err = wireguard.ParseKey(rawPeer.PublicKey)
+		if err != nil {
+			return nil, E.Cause(err, "parse public key for peer ", peerIndex)
+		}
+		if rawPeer.PreSharedKey != "" {
+			peer.options.PreSharedKey, err = wireguard.ParseKey(rawPeer.PreSharedKey)
+			if err != nil {
+				return nil, E.Cause(err, "parse pre shared key for peer ", peerIndex)
+			}
+		}
+		if ep.legacyRouting {
+			if len(rawPeer.AllowedIPs) == 0 {
+				return nil, E.New("missing allowed ips for peer ", peerIndex)
+			}
+		} else if peerIndex == 0 {
+			peer.options.AllowedIPs = []netip.Prefix{
+				netip.PrefixFrom(netip.IPv4Unspecified(), 0),
+				netip.PrefixFrom(netip.IPv6Unspecified(), 0),
+			}
+		} else {
+			peer.stack = &peerStack{endpoint: ep, user: rawPeer.Username} //H
+		}
+		if len(rawPeer.Reserved) > 0 {
+			if len(rawPeer.Reserved) != 3 {
+				return nil, E.New("invalid reserved value for peer ", peerIndex, ", required 3 bytes, got ", len(rawPeer.Reserved))
+			}
+			peer.reserved = [3]byte(rawPeer.Reserved)
+		}
+		if peer.address.IsDomain() {
+			ep.hasDomainPeer = true
+		}
+		ep.peers = append(ep.peers, peer)
+	}
+	ep.peerUsers = peeruser.New(common.Map(ep.peers, func(it peerConfig) peeruser.Peer { //H: a peer with a stack of its own has them there
+		return peeruser.Peer{User: it.user, AllowedIPs: it.options.AllowedIPs}
+	}))
+	ep.fallbackTo, err = peerFallback(options) //H
+	if err != nil {                            //H
+		return nil, err //H
+	} //H
+	var allowedPrefixBuilder netipx.IPSetBuilder
+	for _, peer := range ep.peers {
+		for _, prefix := range peer.options.AllowedIPs {
+			allowedPrefixBuilder.AddPrefix(prefix)
+		}
+	}
+	allowedIPSet, err := allowedPrefixBuilder.IPSet()
+	if err != nil {
+		return nil, err
+	}
 	var udpTimeout time.Duration
 	if options.UDPTimeout != 0 {
 		udpTimeout = time.Duration(options.UDPTimeout)
 	} else {
 		udpTimeout = C.UDPTimeout
 	}
-	fallback, err := peerFallback(options) //H
-	if err != nil {                        //H
-		return nil, err //H
-	} //H
+	mtu := options.MTU
+	if mtu == 0 {
+		mtu = 1408
+	}
 	networkManager := service.FromContext[adapter.NetworkManager](ctx)
+	var interfaceFinder control.InterfaceFinder //H
+	if networkManager != nil {                  //H: a test has none
+		interfaceFinder = networkManager.InterfaceFinder() //H
+	} //H
 	ep.network = networkManager
-	wgEndpoint, err := wireguard.NewEndpoint(wireguard.EndpointOptions{
+	ep.deviceOptions = device.Options{
 		Context:         ctx,
 		Logger:          logger,
 		System:          options.System,
@@ -115,69 +267,131 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		UDPMapping:      tun.NATMapping(options.UDPMapping),
 		UDPFiltering:    tun.NATFiltering(options.UDPFiltering),
 		UDPNATMax:       options.UDPNATMax,
-		InterfaceFinder: networkManager.InterfaceFinder(),
-		EgressPoolOptions: tun.UDPEgressPoolOptions{
-			Logger:           logger,
-			InterfaceFinder:  networkManager.InterfaceFinder(),
-			InterfaceMonitor: networkManager.InterfaceMonitor(),
-			IsExempt: func() bool {
-				return networkManager.AutoRedirectOutputMark() != 0
-			},
+		InterfaceFinder: interfaceFinder, //H
+		Name:            options.Name,
+		NamePrefix:      "wg",
+		MTU:             mtu,
+		Configuration: device.Configuration{
+			MTU:     mtu,
+			Address: options.Address,
+			Routes:  allowedIPSet.Prefixes(),
 		},
-		Dialer: outboundDialer,
-		CreateDialer: func(interfaceName string) N.Dialer {
-			return common.Must1(dialer.NewDefault(ctx, option.DialerOptions{
-				AbstractDialerOptions: option.AbstractDialerOptions{
-					BindInterface: interfaceName,
-				},
-			}))
+	}
+	return ep, nil
+}
+
+func (w *Endpoint) initialize() error {
+	wgDevice, err := wireguard.NewDevice(wireguard.Options[struct{}]{
+		Logger:     w.logger,
+		PrivateKey: w.privateKey,
+		MTU:        int(w.deviceOptions.MTU),
+		Workers:    w.workers,
+		WriteInbound: func(_ *wireguard.Peer[struct{}], packetBuffers []*buf.Buffer) error {
+			return w.device.WriteInboundBuffers(w.mtuProbe.filter(packetBuffers)) //H: MTU discovery replies
 		},
-		Tag:        tag,
-		Name:       options.Name,
-		MTU:        options.MTU,
-		Address:    options.Address,
-		PrivateKey: options.PrivateKey,
-		ListenPort: options.ListenPort,
-		ResolvePeer: func(domain string) ([]netip.Addr, error) {
-			return ep.dnsRouter.Lookup(ctx, domain, outboundDialer.(dialer.ResolveDialer).QueryOptions())
+		NewOutboundQueue: func(write func(packetBuffers []*buf.Buffer)) io.Closer {
+			return w.device.NewOutboundQueue(w.mtuProbe.answerTooBig(write)) //H
 		},
-		Peers: common.Map(options.Peers, func(it option.WireGuardPeer) wireguard.PeerOptions {
-			return wireguard.PeerOptions{
-				Endpoint:                    M.ParseSocksaddrHostPort(it.Address, it.Port),
-				PublicKey:                   it.PublicKey,
-				PreSharedKey:                it.PreSharedKey,
-				AllowedIPs:                  it.AllowedIPs,
-				PersistentKeepaliveInterval: it.PersistentKeepaliveInterval,
-				Reserved:                    it.Reserved,
-			}
-		}),
-		Workers: options.Workers,
-		Noise:   options.Noise,
-		// H: MTU discovery and the peer's fallback addresses, see transport/wireguard
-		DisableMTUDiscovery: options.MTUDiscovery != nil && !*options.MTUDiscovery, //H: on unless false
-		PeerFallback:        fallback,                                              //H
 	})
 	if err != nil {
-		return nil, err
+		return E.Cause(err, "create WireGuard device")
 	}
-	ep.endpoint = wgEndpoint
-	return ep, nil
+	w.setupMTUDiscovery() //H
+	deviceOptions := w.deviceOptions
+	deviceOptions.MemoryPressure = oomkiller.MemoryPressure(w.ctx)
+	deviceOptions.PacketFrontHeadroom = wgDevice.FrontHeadroom()
+	deviceOptions.PacketRearHeadroom = wgDevice.RearHeadroom()
+	deviceOptions.RouteByDestination = func(destination netip.Addr) *tun.OutboundQueue {
+		queue := wgDevice.OutboundQueue(destination)
+		if queue == nil {
+			return nil
+		}
+		return queue.(*tun.OutboundQueue)
+	}
+	tunnelDevice, err := device.New(deviceOptions)
+	if err != nil {
+		wgDevice.Close()
+		return E.Cause(err, "create tunnel device")
+	}
+	tunnelDevice.SetPacketWriter(w.writePacketBuffers)
+	w.device = tunnelDevice
+	w.wgDevice = wgDevice
+	w.link = w.newLink(wgDevice)
+	peers := make([]wireguard.PeerOptions, len(w.peers))
+	for i, peer := range w.peers {
+		peers[i] = peer.options
+		peers[i].Endpoint = w.link.Endpoint(peer.address, peer.reserved)
+		w.hEndpoints = append(w.hEndpoints, peers[i].Endpoint) //H
+	}
+	wgPeers := make([]*wireguard.Peer[struct{}], len(peers)) //H
+	err = wgDevice.SetPeers(peers, func(index int, peer *wireguard.Peer[struct{}]) {
+		wgPeers[index] = peer //H
+		if stack := w.peers[index].stack; stack != nil {
+			stack.peer = peer
+			peer.SetUnmatchedReceiver(stack.writeInbound)
+		}
+	})
+	if err != nil {
+		return E.Errors(err, w.link.Close(), tunnelDevice.Close())
+	}
+	w.hPeers.Store(&wgPeers)   //H
+	w.setupPeerFallback(peers) //H
+	return nil
+}
+
+func (w *Endpoint) newLink(wgDevice *wireguard.Device[struct{}]) *udp.Link[struct{}] {
+	options := udp.Options{
+		Logger:        w.logger,
+		FrontHeadroom: tun.MaxReturnHeadroom,
+		Noise:         w.noise, //H
+		Lookup: func(ctx context.Context, domain string) ([]netip.Addr, error) {
+			return w.dnsRouter.Lookup(ctx, domain, w.outboundDialer.(dialer.ResolveDialer).QueryOptions())
+		},
+	}
+	if w.udpDialer == nil {
+		w.detour = newDetourDialer(w.outboundDialer, w.pathChanged)  //H
+		return udp.NewDetourLink(w.ctx, wgDevice, options, w.detour) //H
+	}
+	options.Listener = w.udpDialer
+	powerManager := service.FromContext[*powerreport.Manager](w.ctx)
+	if powerManager != nil {
+		recorder := powerManager.Recorder()
+		if recorder != nil {
+			attribution := &powerreport.Attribution{Endpoint: w.Tag()}
+			counter := recorder.TrafficCounter(powerreport.TrafficEndpoint, w.Tag())
+			options.OnActivity = func(inbound bool, firstSize int, total int64) {
+				if inbound {
+					counter.CountIn(total)
+					recorder.Touch(powerreport.DirectionInbound, firstSize, attribution)
+				} else {
+					counter.CountOut(total)
+					recorder.Touch(powerreport.DirectionOutbound, firstSize, attribution)
+				}
+			}
+		}
+	}
+	return udp.NewLink(w.ctx, wgDevice, options, w.listenPort)
 }
 
 func (w *Endpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	switch stage {
 	case adapter.StartStateInitialize:
-		err := w.endpoint.Initialize(oomkiller.MemoryPressure(w.ctx))
+		err := w.initialize()
 		if err != nil {
 			return err
 		}
-		scope.Add(w.endpoint.Close)
+		scope.Add(w.device.Close)
+		scope.Add(w.close)
 	case adapter.StartStateStart:
-		return w.endpoint.Start(false)
+		if w.system && !w.hasDomainPeer {
+			return w.start()
+		}
 	case adapter.StartStatePostStart:
-		err := w.endpoint.Start(true)
-		if err != nil {
-			return err
+		if !w.system || w.hasDomainPeer {
+			err := w.start()
+			if err != nil {
+				return err
+			}
 		}
 		w.started.Store(true)
 		scope.Add(func() error {
@@ -188,6 +402,57 @@ func (w *Endpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 		})
 	}
 	return nil
+}
+
+func (w *Endpoint) start() error {
+	if err := w.life.BeginStart(); err != nil { //H: once, and never after close, see devicelife
+		return err //H
+	} //H
+	defer w.life.EndStart() //H
+	err := w.device.Start()
+	if err != nil {
+		return err
+	}
+	w.stateAccess.Lock()
+	defer w.stateAccess.Unlock()
+	w.pause = service.FromContext[pause.Manager](w.ctx)
+	if w.pause != nil {
+		w.pauseCallback = w.pause.RegisterCallback(w.onPauseUpdated)
+	}
+	if w.pause == nil || !w.pause.IsNetworkPaused() {
+		w.startLink() //H: a failure is tried again, it does not stop the box; see h_link_retry.go
+	}
+	w.active = true
+	w.mtuProbe.start()      //H
+	w.fallback.Start(w.ctx) //H
+	return nil
+}
+
+func (w *Endpoint) close() error {
+	if w.hClosed.Swap(true) { //H
+		return nil //H
+	} //H
+	w.mtuProbe.stop()    //H
+	w.fallback.Close()   //H
+	if w.detour != nil { //H: nothing of the device waits on the detour while it closes
+		w.detour.close() //H
+	} //H
+	w.life.BeginClose()     //H: waits for a start under way, and no start runs after it
+	defer w.life.EndClose() //H
+	w.stateAccess.Lock()
+	w.active = false
+	if w.pauseCallback != nil {
+		w.pause.UnregisterCallback(w.pauseCallback)
+		w.pauseCallback = nil
+	}
+	w.stateAccess.Unlock()
+	err := w.link.Close()
+	for _, peer := range w.peers {
+		if peer.stack != nil {
+			err = E.Errors(err, peer.stack.close())
+		}
+	}
+	return err
 }
 
 func (w *Endpoint) MultiplexEnabled() bool {
@@ -206,7 +471,52 @@ func (w *Endpoint) OnDemand() bool {
 }
 
 func (w *Endpoint) SetKeepIdleConnections(keep bool) {
-	w.endpoint.SetIdle(!keep)
+	w.setIdle(!keep)
+}
+
+func (w *Endpoint) setIdle(idle bool) {
+	w.stateAccess.Lock()
+	defer w.stateAccess.Unlock()
+	if !w.active {
+		return
+	}
+	if idle {
+		if !w.idle.Swap(true) {
+			w.link.Suspend()
+		}
+	} else {
+		w.resumeLocked()
+	}
+}
+
+func (w *Endpoint) resume() {
+	if !w.idle.Load() && !w.linkRetryDue() { //H
+		return
+	}
+	w.stateAccess.Lock()
+	defer w.stateAccess.Unlock()
+	if !w.active {
+		return
+	}
+	w.resumeLocked()
+}
+
+func (w *Endpoint) resumeLocked() {
+	if !w.idle.Load() && !w.linkFailed() { //H
+		return
+	}
+	if w.pause == nil || !w.pause.IsNetworkPaused() {
+		w.startLink()
+	}
+	w.idle.Store(false)
+}
+
+func (w *Endpoint) startLink() {
+	err := w.link.Start()
+	w.linkResult(err) //H
+	if err != nil {
+		w.logger.Error(E.Cause(err, "start WireGuard"))
+	}
 }
 
 func (w *Endpoint) updateBind(ctx context.Context) {
@@ -215,9 +525,80 @@ func (w *Endpoint) updateBind(ctx context.Context) {
 	if ctx.Err() != nil || !w.started.Load() {
 		return
 	}
-	err := w.endpoint.BindUpdate()
+	w.stateAccess.Lock()
+	defer w.stateAccess.Unlock()
+	if !w.active {
+		return
+	}
+	if w.idle.Load() || w.pause != nil && w.pause.IsNetworkPaused() { //H: the link starts on the new network
+		return //H
+	} //H
+	if w.linkFailed() { //H: it is not running, a rebind opens nothing
+		w.startLink() //H
+	} else {
+		err := w.link.Rebind()
+		if err != nil {
+			w.linkResult(err) //H
+			w.link.Suspend()  //H: a later try starts it whole
+			w.logger.Error(E.Cause(err, "update WireGuard bind after network change"))
+		}
+	}
+	w.networkChanged() //H: the path may differ on the new network
+}
+
+func (w *Endpoint) onPauseUpdated(event int) {
+	switch event {
+	case pause.EventNetworkPause, pause.EventNetworkWake:
+		go w.updateNetworkPause(event == pause.EventNetworkPause)
+	}
+}
+
+func (w *Endpoint) updateNetworkPause(paused bool) {
+	w.stateAccess.Lock()
+	defer w.stateAccess.Unlock()
+	if !w.active || paused != w.pause.IsNetworkPaused() {
+		return
+	}
+	if paused {
+		w.link.Suspend()
+	} else if !w.idle.Load() {
+		w.startLink()
+	}
+}
+
+func (w *Endpoint) writePacketBuffers(packetBuffers []*buf.Buffer) error {
+	unmatched := w.wgDevice.WriteBuffers(packetBuffers)
+	if len(unmatched) > 0 {
+		w.writeUnmatched(unmatched)
+	}
+	return nil
+}
+
+func (w *Endpoint) writeUnmatched(packetBuffers []*buf.Buffer) {
+	headroom := w.device.FrontHeadroom()
+	inet4Address, inet6Address := w.device.PortAddresses()
+	replies := make([]*buf.Buffer, 0, len(packetBuffers))
+	for _, packetBuffer := range packetBuffers {
+		packet := packetBuffer.Bytes()
+		sourceAddress := inet4Address
+		if header.IPVersion(packet) == header.IPv6Version {
+			sourceAddress = inet6Address
+		}
+		reply, built := tun.BuildICMPError(packet, tun.ICMPErrorNoRoute, sourceAddress, 0, headroom)
+		if !built {
+			continue
+		}
+		replyBuffer := buf.As(reply)
+		replyBuffer.Advance(headroom)
+		replies = append(replies, replyBuffer)
+	}
+	buf.ReleaseMulti(packetBuffers)
+	if len(replies) == 0 {
+		return
+	}
+	err := w.device.WriteInboundBuffers(replies)
 	if err != nil {
-		w.logger.Error(E.Cause(err, "update WireGuard bind after network change"))
+		w.logger.Debug(E.Cause(err, "write ICMP error"))
 	}
 }
 
@@ -226,45 +607,53 @@ func (w *Endpoint) PreMatchFlow(network string, destination netip.Addr) adapter.
 }
 
 func (w *Endpoint) PortAddresses() (netip.Addr, netip.Addr) {
-	return w.endpoint.PortAddresses()
+	return w.device.PortAddresses()
 }
 
 func (w *Endpoint) PortMTU() uint32 {
-	return w.endpoint.PortMTU()
+	return w.device.PortMTU()
 }
 
 func (w *Endpoint) UpstreamPort() any {
-	return w.endpoint
+	return w.device
 }
 
 func (w *Endpoint) AttachReturn(returnPath tun.Return) error {
-	return w.endpoint.AttachReturn(returnPath)
+	return w.device.AttachReturn(returnPath)
 }
 
 func (w *Endpoint) DetachReturn(returnPath tun.Return) error {
-	return w.endpoint.DetachReturn(returnPath)
+	return w.device.DetachReturn(returnPath)
 }
 
 func (w *Endpoint) JudgeFlow(network uint8, source netip.AddrPort, destination netip.AddrPort, firstPacket []byte) tun.FlowVerdict {
+	return w.judgeFlow(w.system, w.peerUsers.Lookup(source.Addr()), network, source, destination, firstPacket) //H
+}
+
+func (w *Endpoint) judgeFlow(system bool, user string, network uint8, source netip.AddrPort, destination netip.AddrPort, firstPacket []byte) tun.FlowVerdict {
 	for _, localPrefix := range w.localAddresses {
 		if destination.Addr() == localPrefix.Addr() {
-			if w.system {
+			if system {
 				return tun.FlowVerdict{Action: tun.ActionAccept}
 			}
 			return adapter.JudgeHostFlow(w.ctx, w.network, w.logger, network, source, destination)
 		}
 	}
-	return adapter.JudgeFlow(w.router, adapter.InboundContext{Inbound: w.Tag(), InboundType: w.Type(), User: w.peerUsers.Lookup(source.Addr())}, network, source, destination, firstPacket) //H: user
+	return adapter.JudgeFlow(w.router, adapter.InboundContext{Inbound: w.Tag(), InboundType: w.Type(), User: user}, network, source, destination, firstPacket) //H: user
 }
 
 func (w *Endpoint) NewDNSPacket(payload []byte, source M.Socksaddr, destination M.Socksaddr, writer N.PacketWriter) {
+	w.newDNSPacket(w.peerUsers.Lookup(source.Addr), payload, source, destination, writer) //H
+}
+
+func (w *Endpoint) newDNSPacket(user string, payload []byte, source M.Socksaddr, destination M.Socksaddr, writer N.PacketWriter) { //H
 	ctx := log.ContextWithNewID(w.ctx)
 	var metadata adapter.InboundContext
 	metadata.Inbound = w.Tag()
 	metadata.InboundType = w.Type()
 	metadata.Network = N.NetworkUDP
 	metadata.Source = source
-	metadata.User = w.peerUsers.Lookup(source.Addr) //H
+	metadata.User = user //H
 	metadata.Destination = destination
 	metadata.Protocol = C.ProtocolDNS
 	w.logger.InfoContext(ctx, "inbound DNS packet from ", source)
@@ -275,15 +664,24 @@ func (w *Endpoint) WritePackets(packets [][]byte) error {
 	if !w.started.Load() {
 		return E.New("WireGuard is not ready yet")
 	}
-	return w.endpoint.WritePackets(packets)
+	w.resume()
+	unmatched := w.wgDevice.WritePackets(packets)
+	if len(unmatched) > 0 {
+		w.writeUnmatched(unmatched)
+	}
+	return nil
 }
 
 func (w *Endpoint) NewConnectionEx(ctx context.Context, conn net.Conn, source M.Socksaddr, destination M.Socksaddr, onClose N.CloseHandlerFunc) {
+	w.newConnection(ctx, w.peerUsers.Lookup(source.Addr), conn, source, destination, onClose) //H
+}
+
+func (w *Endpoint) newConnection(ctx context.Context, user string, conn net.Conn, source M.Socksaddr, destination M.Socksaddr, onClose N.CloseHandlerFunc) { //H
 	var metadata adapter.InboundContext
+	metadata.User = user //H
 	metadata.Inbound = w.Tag()
 	metadata.InboundType = w.Type()
 	metadata.Source = source
-	metadata.User = w.peerUsers.Lookup(source.Addr) //H
 	for _, localPrefix := range w.localAddresses {
 		if destination.Addr == localPrefix.Addr() {
 			metadata.OriginDestination = destination
@@ -302,11 +700,15 @@ func (w *Endpoint) NewConnectionEx(ctx context.Context, conn net.Conn, source M.
 }
 
 func (w *Endpoint) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, source M.Socksaddr, destination M.Socksaddr, onClose N.CloseHandlerFunc) {
+	w.newPacketConnection(ctx, w.peerUsers.Lookup(source.Addr), conn, source, destination, onClose) //H
+}
+
+func (w *Endpoint) newPacketConnection(ctx context.Context, user string, conn N.PacketConn, source M.Socksaddr, destination M.Socksaddr, onClose N.CloseHandlerFunc) { //H
 	var metadata adapter.InboundContext
+	metadata.User = user //H
 	metadata.Inbound = w.Tag()
 	metadata.InboundType = w.Type()
 	metadata.Source = source
-	metadata.User = w.peerUsers.Lookup(source.Addr) //H
 	metadata.Destination = destination
 	for _, localPrefix := range w.localAddresses {
 		if destination.Addr == localPrefix.Addr() {
@@ -334,16 +736,17 @@ func (w *Endpoint) DialContext(ctx context.Context, network string, destination 
 	if !w.started.Load() {
 		return nil, E.New("WireGuard is not ready yet")
 	}
+	w.resume()
 	if destination.IsDomain() {
 		destinationAddresses, err := w.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
 		if err != nil {
 			return nil, err
 		}
-		return N.DialSerial(ctx, w.endpoint, network, destination, destinationAddresses)
+		return N.DialSerial(ctx, hDialer{w}, network, destination, destinationAddresses) //H
 	} else if !destination.Addr.IsValid() {
 		return nil, E.New("invalid destination: ", destination)
 	}
-	return w.endpoint.DialContext(ctx, network, destination)
+	return hDialer{w}.DialContext(ctx, network, destination) //H
 }
 
 func (w *Endpoint) ListenPacketWithDestination(ctx context.Context, destination M.Socksaddr) (net.PacketConn, netip.Addr, error) {
@@ -351,18 +754,19 @@ func (w *Endpoint) ListenPacketWithDestination(ctx context.Context, destination 
 	if !w.started.Load() {
 		return nil, netip.Addr{}, E.New("WireGuard is not ready yet")
 	}
+	w.resume()
 	if destination.IsDomain() {
 		destinationAddresses, err := w.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
 		if err != nil {
 			return nil, netip.Addr{}, err
 		}
-		packetConn, destinationAddress, err := N.ListenSerial(ctx, w.endpoint, destination, destinationAddresses)
+		packetConn, destinationAddress, err := N.ListenSerial(ctx, w.device, destination, destinationAddresses)
 		if err != nil {
 			return nil, netip.Addr{}, err
 		}
 		return iponly.NewPacketConn(w.logger, packetConn), destinationAddress, nil
 	}
-	packetConn, err := w.endpoint.ListenPacket(ctx, destination)
+	packetConn, err := w.device.ListenPacket(ctx, destination)
 	if err != nil {
 		return nil, netip.Addr{}, err
 	}
@@ -391,10 +795,5 @@ func (w *Endpoint) PreferredAddress(metadata *adapter.InboundContext, address ne
 	if !w.started.Load() {
 		return false
 	}
-	return w.endpoint.Lookup(address) != nil
-}
-
-// IpcGet returns the device's state in the UAPI format; WARP reads handshakes and traffic from it. //H
-func (w *Endpoint) IpcGet() (string, error) {
-	return w.endpoint.IpcGet()
+	return w.wgDevice.Lookup(address) != nil
 }

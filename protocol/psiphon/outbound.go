@@ -143,7 +143,7 @@ func (h *Outbound) PreStart() error {
 		}
 	}
 	if h.scanner != nil { //H: the cache file and the detour exist now
-		h.scanner.open(h.ctx, h.options.Detour)
+		h.scanner.open(h.ctx, h.options.Detour.Tag)
 	}
 	return h.psiphon.PreStart()
 }

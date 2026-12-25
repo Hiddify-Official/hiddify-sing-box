@@ -2,23 +2,17 @@ package wireguard
 
 import (
 	"context"
-	"github.com/sagernet/sing-box/service/oomkiller"
 	"net"
 	"net/netip"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/outbound"
-	"github.com/sagernet/sing-box/common/dialer"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
-	"github.com/sagernet/sing-box/transport/wireguard"
-	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
-	"github.com/sagernet/sing/common/logger"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
-	"github.com/sagernet/sing/service"
 )
 
 var _ adapter.OutboundWithPreferredRoutes = (*Outbound)(nil)
@@ -29,136 +23,65 @@ func RegisterOutbound(registry *outbound.Registry) {
 
 type Outbound struct {
 	outbound.Adapter
-	ctx            context.Context
-	dnsRouter      adapter.DNSRouter
-	logger         logger.ContextLogger
-	localAddresses []netip.Prefix
-	endpoint       *wireguard.Endpoint
+	endpoint *Endpoint
 }
 
 func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.LegacyWireGuardOutboundOptions) (adapter.Outbound, error) {
 	outbound := &Outbound{
-		Adapter:        outbound.NewAdapterWithDialerOptions(C.TypeWireGuard, tag, append(options.Network.Build(), N.NetworkICMP), options.DialerOptions), //H: network was ignored
-		ctx:            ctx,
-		dnsRouter:      service.FromContext[adapter.DNSRouter](ctx),
-		logger:         logger,
-		localAddresses: options.LocalAddress,
+		Adapter: outbound.NewAdapterWithDialerOptions(C.TypeWireGuard, tag, append(options.Network.Build(), N.NetworkICMP), options.DialerOptions), //H: network was ignored
 	}
-	if options.Detour != "" && options.GSO {
+	if options.Detour.Tag != "" && options.GSO {
 		return nil, E.New("gso is conflict with detour")
 	}
-	outboundDialer, err := dialer.NewWithOptions(dialer.Options{
-		Context: ctx,
-		Options: options.DialerOptions,
-		RemoteIsDomain: options.ServerIsDomain() || common.Any(options.Peers, func(it option.LegacyWireGuardPeer) bool {
-			return it.ServerIsDomain()
-		}),
-		ResolverOnDetour: true,
-	})
-	if err != nil {
-		return nil, err
+	endpointOptions := option.WireGuardEndpointOptions{
+		System:        options.SystemInterface,
+		Name:          options.InterfaceName,
+		MTU:           options.MTU,
+		Address:       options.LocalAddress,
+		PrivateKey:    options.PrivateKey,
+		Workers:       options.Workers,
+		DialerOptions: options.DialerOptions,
 	}
-	peers := common.Map(options.Peers, func(it option.LegacyWireGuardPeer) wireguard.PeerOptions {
-		return wireguard.PeerOptions{
-			Endpoint:     it.ServerOptions.Build(),
-			PublicKey:    it.PublicKey,
-			PreSharedKey: it.PreSharedKey,
-			AllowedIPs:   it.AllowedIPs,
-			// PersistentKeepaliveInterval: time.Duration(it.PersistentKeepaliveInterval),
-			Reserved: it.Reserved,
-		}
-	})
-	if len(peers) == 0 {
-		peers = []wireguard.PeerOptions{{
-			Endpoint:     options.ServerOptions.Build(),
+	if len(options.Peers) == 0 {
+		endpointOptions.Peers = []option.WireGuardPeer{{
+			Address:      options.Server,
+			Port:         options.ServerPort,
 			PublicKey:    options.PeerPublicKey,
 			PreSharedKey: options.PreSharedKey,
-			AllowedIPs:   []netip.Prefix{netip.PrefixFrom(netip.IPv4Unspecified(), 0), netip.PrefixFrom(netip.IPv6Unspecified(), 0)},
 			Reserved:     options.Reserved,
 		}}
 	}
-
-	wgEndpoint, err := wireguard.NewEndpoint(wireguard.EndpointOptions{
-		Context: ctx,
-		Logger:  logger,
-		System:  options.SystemInterface,
-		Dialer:  outboundDialer,
-		CreateDialer: func(interfaceName string) N.Dialer {
-			return common.Must1(dialer.NewDefault(ctx, option.DialerOptions{
-				AbstractDialerOptions: option.AbstractDialerOptions{
-					BindInterface: interfaceName,
-				},
-			}))
-		},
-		Name:       options.InterfaceName,
-		MTU:        options.MTU,
-		Address:    options.LocalAddress,
-		PrivateKey: options.PrivateKey,
-		ResolvePeer: func(domain string) ([]netip.Addr, error) {
-			return outbound.dnsRouter.Lookup(ctx, domain, outboundDialer.(dialer.ResolveDialer).QueryOptions())
-		},
-		Peers:   peers,
-		Workers: options.Workers,
-	})
+	for i, peer := range options.Peers {
+		if len(peer.AllowedIPs) == 0 {
+			return nil, E.New("missing allowed ips for peer ", i)
+		}
+		endpointOptions.Peers = append(endpointOptions.Peers, option.WireGuardPeer{
+			Address:      peer.Server,
+			Port:         peer.ServerPort,
+			PublicKey:    peer.PublicKey,
+			PreSharedKey: peer.PreSharedKey,
+			AllowedIPs:   option.LegacyListable[netip.Prefix](peer.AllowedIPs),
+			Reserved:     peer.Reserved,
+		})
+	}
+	endpoint, err := newEndpoint(ctx, router, logger, tag, endpointOptions)
 	if err != nil {
 		return nil, err
 	}
-	outbound.endpoint = wgEndpoint
+	endpoint.deviceOptions.Handler = nil // an outbound takes nothing that comes in
+	outbound.endpoint = endpoint
 	return outbound, nil
 }
 
 func (o *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
-	if stage == adapter.StartStateInitialize {
-		scope.Add(o.Close) // H: closed with the box
-	}
-	switch stage {
-	case adapter.StartStateInitialize:
-		// H: creates the WireGuard device; without it Start dereferences a nil device
-		return o.endpoint.Initialize(oomkiller.MemoryPressure(o.ctx))
-	case adapter.StartStateStart:
-		return o.endpoint.Start(false)
-	case adapter.StartStatePostStart:
-		return o.endpoint.Start(true)
-	}
-	return nil
-}
-
-func (o *Outbound) Close() error {
-	return o.endpoint.Close()
+	return o.endpoint.Start(stage, scope)
 }
 
 func (o *Outbound) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
-	switch network {
-	case N.NetworkTCP:
-		o.logger.InfoContext(ctx, "outbound connection to ", destination)
-	case N.NetworkUDP:
-		o.logger.InfoContext(ctx, "outbound packet connection to ", destination)
-	}
-	if destination.IsFqdn() {
-		destinationAddresses, err := o.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
-		if err != nil {
-			return nil, err
-		}
-		return N.DialSerial(ctx, o.endpoint, network, destination, destinationAddresses)
-	} else if !destination.Addr.IsValid() {
-		return nil, E.New("invalid destination: ", destination)
-	}
 	return o.endpoint.DialContext(ctx, network, destination)
 }
 
 func (o *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
-	o.logger.InfoContext(ctx, "outbound packet connection to ", destination)
-	if destination.IsFqdn() {
-		destinationAddresses, err := o.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
-		if err != nil {
-			return nil, err
-		}
-		packetConn, _, err := N.ListenSerial(ctx, o.endpoint, destination, destinationAddresses)
-		if err != nil {
-			return nil, err
-		}
-		return packetConn, err
-	}
 	return o.endpoint.ListenPacket(ctx, destination)
 }
 
@@ -167,11 +90,11 @@ func (o *Outbound) PreferredDomain(metadata *adapter.InboundContext, domain stri
 }
 
 func (o *Outbound) PreferredAddress(metadata *adapter.InboundContext, address netip.Addr) bool {
-	return o.endpoint.Lookup(address) != nil
+	return o.endpoint.PreferredAddress(metadata, address)
 }
 
 func (o *Outbound) PreMatchFlow(network string, destination netip.Addr) adapter.PreMatchAction {
-	if o.endpoint.Lookup(destination) != nil {
+	if o.endpoint.PreferredAddress(nil, destination) {
 		return adapter.PreMatchFlow
 	}
 	return adapter.PreMatchContinue

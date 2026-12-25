@@ -14,7 +14,7 @@ import (
 	"github.com/sagernet/sing-box/log"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
-	wgTun "github.com/sagernet/wireguard-go/tun"
+	wgTun "github.com/sagernet/sing-box/hiddify/tundevice"
 	"github.com/stretchr/testify/require"
 )
 

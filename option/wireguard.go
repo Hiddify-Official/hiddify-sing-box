@@ -1,11 +1,14 @@
 package option
 
 import (
+	"context"
 	"net/netip"
 
 	C "github.com/sagernet/sing-box/constant"
+	hiddify "github.com/sagernet/sing-wireguard/hiddify"
+	E "github.com/sagernet/sing/common/exceptions"
+	"github.com/sagernet/sing/common/json"
 	"github.com/sagernet/sing/common/json/badoption"
-	hiddify "github.com/sagernet/wireguard-go/hiddify"
 )
 
 type WireGuardEndpointOptions struct {
@@ -36,6 +39,7 @@ type WireGuardEndpointOptions struct {
 type WireGuardPeer struct {
 	// H: connections from this peer are accounted to this user (metadata.User)
 	Username                    string                       `json:"name,omitempty"`
+	Tag                         string                       `json:"tag,omitempty"`
 	Address                     string                       `json:"address,omitempty"`
 	Port                        uint16                       `json:"port,omitempty"`
 	PublicKey                   string                       `json:"public_key,omitempty"`
@@ -123,4 +127,30 @@ type LegacyWireGuardPeer struct { //H
 	PreSharedKey string                           `json:"pre_shared_key,omitempty"`
 	AllowedIPs   badoption.Listable[netip.Prefix] `json:"allowed_ips,omitempty"`
 	Reserved     []uint8                          `json:"reserved,omitempty"`
+}
+
+// badjson removes empty arrays, but an explicit allowed_ips must never enable peer selection.
+func (o *WireGuardEndpointOptions) checkPeerFields(ctx context.Context, content []byte) error {
+	var fields struct {
+		Peers []struct {
+			Tag        json.RawMessage `json:"tag"`
+			AllowedIPs json.RawMessage `json:"allowed_ips"`
+		} `json:"peers"`
+	}
+	err := json.UnmarshalContext(ctx, content, &fields)
+	if err != nil {
+		return err
+	}
+	if len(fields.Peers) != len(o.Peers) {
+		return E.New("invalid WireGuard peer list")
+	}
+	for i, peer := range fields.Peers {
+		if len(peer.AllowedIPs) > 0 && len(o.Peers[i].AllowedIPs) == 0 {
+			return E.New("missing allowed ips for peer ", i)
+		}
+		if len(peer.Tag) > 0 && o.Peers[i].Tag == "" {
+			return E.New("empty tag for peer ", i)
+		}
+	}
+	return nil
 }

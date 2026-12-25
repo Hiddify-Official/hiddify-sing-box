@@ -39,7 +39,7 @@ func TestH_LegsHearTheManagers(t *testing.T) {
 	})
 	ctx := service.ContextWith[adapter.OutboundRegistry](context.Background(), registry)
 	legOptions := &option.SOCKSOutboundOptions{}
-	legOptions.Detour = "hop"
+	legOptions.Detour = option.OutboundReference{Tag: "hop"}
 	legOptions.DomainResolver = &option.DomainResolveOptions{Server: "resolver"}
 	created, err := NewOutbound(ctx, nil, log.NewNOPFactory().Logger(), "bond", option.BondOutboundOptions{Outbounds: []option.BondOutbound{{
 		Outbound: option.Outbound{Type: "leg", Options: legOptions}, Count: 2, DownloadRatio: 50, UploadRatio: 50,

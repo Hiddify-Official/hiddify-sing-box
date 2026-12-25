@@ -55,7 +55,7 @@ func TestH_RouteActionOverrideTunnelDestination(t *testing.T) {
 	action = hRoundTrip[RuleAction](t, `{"action":"route-options","override_tunnel_destination":"uuid-c"}`)
 	require.Equal(t, "uuid-c", action.RouteOptionsOptions.OverrideTunnelDestination)
 
-	encoded, err := json.Marshal(RuleAction{Action: C.RuleActionTypeRoute, RouteOptions: RouteActionOptions{Outbound: "x"}})
+	encoded, err := json.Marshal(RuleAction{Action: C.RuleActionTypeRoute, RouteOptions: RouteActionOptions{Outbound: OutboundReference{Tag: "x"}}})
 	require.NoError(t, err)
 	require.NotContains(t, string(encoded), "override_tunnel_destination")
 }

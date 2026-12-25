@@ -59,6 +59,12 @@ func (h *Endpoint) unmarshalOptions(ctx context.Context, registry EndpointOption
 	if err != nil {
 		return err
 	}
+	if wireGuard, isWireGuard := options.(*WireGuardEndpointOptions); isWireGuard {
+		err = wireGuard.checkPeerFields(ctx, content)
+		if err != nil {
+			return err
+		}
+	}
 	h.Options = options
 	return nil
 }

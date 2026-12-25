@@ -98,6 +98,10 @@ func NewClientEndpoint(ctx context.Context, router adapter.Router, logger log.Co
 	headers := options.Headers.Build()
 	authority := headers.Get("Host")
 	headers.Del("Host")
+	omitContextID, err := options.OmitsCapsuleContextID() //H
+	if err != nil {                                       //H
+		return nil, err //H
+	} //H
 	httpClient, err := http.NewClientWithTLS(ctx, logger, outboundDialer, options.ServerOptions, common.PtrValueOrDefault(options.TLS), options.DomainResolver, http.ClientOptions{
 		Authority:                  authority,
 		Username:                   options.Username,
@@ -134,7 +138,7 @@ func NewClientEndpoint(ctx context.Context, router adapter.Router, logger log.Co
 		Protocol:             options.Protocol,
 		Path:                 options.Path,
 		HTTP2ConnectMode:     options.HTTP2ConnectMode,
-		OmitCapsuleContextID: options.CapsuleIncludeContextID != nil && !*options.CapsuleIncludeContextID,
+		OmitCapsuleContextID: omitContextID, //H
 		Address:              options.Address,
 		AdvertiseRoutes:      options.AdvertiseRoutes,
 		Handler:              clientEndpoint,
@@ -198,9 +202,7 @@ func (c *ClientEndpoint) WriteInboundBuffers(packetBuffers []*buf.Buffer) error 
 		buf.ReleaseMulti(packetBuffers)
 		return nil
 	}
-	err := c.device.WriteInboundBuffers(packetBuffers)
-	buf.ReleaseMulti(packetBuffers)
-	return err
+	return c.device.WriteInboundBuffers(packetBuffers)
 }
 
 func (c *ClientEndpoint) WaitWriteInboundBuffers(packetBuffers []*buf.Buffer) error {
@@ -208,9 +210,7 @@ func (c *ClientEndpoint) WaitWriteInboundBuffers(packetBuffers []*buf.Buffer) er
 		buf.ReleaseMulti(packetBuffers)
 		return nil
 	}
-	err := c.device.WaitWriteInboundBuffers(packetBuffers)
-	buf.ReleaseMulti(packetBuffers)
-	return err
+	return c.device.WaitWriteInboundBuffers(packetBuffers)
 }
 
 func (c *ClientEndpoint) FrontHeadroom() int {

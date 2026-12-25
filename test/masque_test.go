@@ -135,7 +135,7 @@ func masqueInstanceOptions(endpointType string, endpointOptions any, proxyPort u
 						RuleAction: option.RuleAction{
 							Action: C.RuleActionTypeRoute,
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "masque",
+								Outbound: option.OutboundReference{Tag: "masque"},
 							},
 						},
 					},
@@ -149,7 +149,7 @@ func masqueInstanceOptions(endpointType string, endpointOptions any, proxyPort u
 						RuleAction: option.RuleAction{
 							Action: C.RuleActionTypeRoute,
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "direct",
+								Outbound: option.OutboundReference{Tag: "direct"},
 								RawRouteOptionsActionOptions: option.RawRouteOptionsActionOptions{
 									OverrideAddress: overrideAddress,
 								},
@@ -248,7 +248,7 @@ func TestMASQUEHTTP2ConnectMode(t *testing.T) {
 				Path:                    "/vpn",
 				Protocol:                "example-ip",
 				HTTP2ConnectMode:        mode,
-				CapsuleIncludeContextID: common.Ptr(false),
+				DisableCapsuleContextID: true,
 				Address:                 []netip.Prefix{address},
 				OnDemand:                true,
 			}, reserveLoopbackTCPPort(t), ""))

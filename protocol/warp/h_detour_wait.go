@@ -41,14 +41,14 @@ func (w *WARPEndpoint) detourNetwork() string {
 // detourPath is the detour and, through its groups, the outbound that carries the traffic now;
 // nil without a detour or when it is not known.
 func (w *WARPEndpoint) detourPath() []adapter.Outbound {
-	if w.options.Detour == "" {
+	if w.options.Detour.Tag == "" {
 		return nil
 	}
 	manager := service.FromContext[adapter.OutboundManager](w.ctx)
 	if manager == nil {
 		return nil
 	}
-	detour, loaded := manager.Outbound(w.options.Detour)
+	detour, loaded := manager.Outbound(w.options.Detour.Tag)
 	if !loaded {
 		return nil
 	}
@@ -71,7 +71,7 @@ func (w *WARPEndpoint) detourReady() bool {
 // proxy that connects only at its first connection) is dialed through as it is. It stops waiting
 // when the detour failed or is not known. It reports false when the start ended.
 func (w *WARPEndpoint) waitDetour(done <-chan struct{}) bool {
-	if w.options.Detour == "" {
+	if w.options.Detour.Tag == "" {
 		return !ended(done)
 	}
 	held := make(map[string]func())

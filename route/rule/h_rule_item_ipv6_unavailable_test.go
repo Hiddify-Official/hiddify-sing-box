@@ -58,6 +58,13 @@ type hFinalOutbounds struct {
 	final adapter.Outbound
 }
 
+func (hFinalOutbounds) BindReference(reference option.OutboundReference, tag *string) error {
+	if tag != nil {
+		*tag = reference.Tag
+	}
+	return nil
+}
+
 func (m *hFinalOutbounds) Default() adapter.Outbound { return m.final }
 
 type hTaggedOutbound struct {
@@ -75,8 +82,8 @@ func hRouteRule(t *testing.T, ctx context.Context, raw option.RawDefaultRule, ac
 			RawDefaultRule: raw,
 			RuleAction: option.RuleAction{
 				Action:        action,
-				RouteOptions:  option.RouteActionOptions{Outbound: outbound},
-				BypassOptions: option.RouteActionOptions{Outbound: outbound},
+				RouteOptions:  option.RouteActionOptions{Outbound: option.OutboundReference{Tag: outbound}},
+				BypassOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: outbound}},
 			},
 		},
 	}, false)

@@ -95,6 +95,8 @@ func (s *StartedService) newInstance(ctx context.Context, instanceCtx context.Co
 		return nil, err
 	}
 	s.applyServiceOptions(&options, overrideOptions)
+	//H: no leakCheck.Configuration: reports do not carry the configuration, see libbox saveConfigSnapshot
+	ctx = service.ContextWithPtr(ctx, s.leakCheck)
 	urlTestHistoryStorage := urltest.NewHistoryStorage()
 	ctx = service.ContextWithPtr(ctx, urlTestHistoryStorage)
 	i := &Instance{

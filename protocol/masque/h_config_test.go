@@ -160,7 +160,7 @@ func TestH_OutboundStartHandlerFailureModes(t *testing.T) {
 		{"public key", func(c *Config, o *option.MASQUEOutboundOptions) { c.EndpointPubKey = "" }, "failed to get public key"},
 		{"endpoint", func(c *Config, o *option.MASQUEOutboundOptions) { c.EndpointV4 = "" }, "failed to select endpoint"},
 		{"h2 v6 endpoint", func(c *Config, o *option.MASQUEOutboundOptions) { o.UseHTTP2, o.UseIPv6 = true, true }, "requires config endpoint_h2_v6"},
-		{"dialer", func(c *Config, o *option.MASQUEOutboundOptions) { o.Detour = "missing" }, "missing outbound manager"},
+		{"dialer", func(c *Config, o *option.MASQUEOutboundOptions) { o.Detour = option.OutboundReference{Tag: "missing"} }, "missing outbound manager"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			config := valid

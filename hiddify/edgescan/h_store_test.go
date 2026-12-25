@@ -12,6 +12,7 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/hiddify/rating"
+	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/service"
 
 	"github.com/stretchr/testify/require"
@@ -170,6 +171,13 @@ func (o hDirectOutbound) Type() string { return o.typ }
 type hOutboundManager struct {
 	adapter.OutboundManager
 	outbounds map[string]adapter.Outbound
+}
+
+func (hOutboundManager) BindReference(reference option.OutboundReference, tag *string) error {
+	if tag != nil {
+		*tag = reference.Tag
+	}
+	return nil
 }
 
 func (m hOutboundManager) Outbound(tag string) (adapter.Outbound, bool) {

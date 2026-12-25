@@ -66,7 +66,7 @@ func runOpenVPNServerUser(t *testing.T, protocol string) {
 					RawDefaultRule: option.RawDefaultRule{AuthUser: []string{allowedUser}},
 					RuleAction: option.RuleAction{
 						Action:       C.RuleActionTypeRoute,
-						RouteOptions: option.RouteActionOptions{Outbound: "direct"},
+						RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "direct"}},
 					},
 				},
 			},

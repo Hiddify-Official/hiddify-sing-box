@@ -115,10 +115,10 @@ func appendOnce(list []string, value string) []string {
 // checkInproxyFirstHop fails the start of an in-proxy outbound that is not the first hop: its
 // WebRTC traffic is UDP to the peer, which a detour cannot carry for the tunnel core.
 func (h *Outbound) checkInproxyFirstHop() error {
-	if !usesInproxy(h.options) || h.options.Detour == "" || edgescan.Direct(h.ctx, h.options.Detour) {
+	if !usesInproxy(h.options) || h.options.Detour.Tag == "" || edgescan.Direct(h.ctx, h.options.Detour.Tag) {
 		return nil
 	}
-	return E.New("psiphon: protocol_mode inproxy needs Psiphon as the first hop, not behind detour ", h.options.Detour)
+	return E.New("psiphon: protocol_mode inproxy needs Psiphon as the first hop, not behind detour ", h.options.Detour.Tag)
 }
 
 // startInproxy starts an in-proxy outbound: the tunnel core dials by itself, its sockets bound to

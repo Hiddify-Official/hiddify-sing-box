@@ -42,7 +42,7 @@ func TestH_WARPEndedStartPublishesNothing(t *testing.T) {
 // dialed with one key.
 func TestH_WARPStartWaitsForTheOneItReplaces(t *testing.T) {
 	options := option.WARPEndpointOptions{WARPConfig: hWARPConfig(t, hWARPConfigJSON)}
-	options.Detour = "missing-detour" // the tunnel cannot connect: the start ends with the test
+	options.Detour = option.OutboundReference{Tag: "missing-detour"} // the tunnel cannot connect: the start ends with the test
 	ep := hNewWARP(t, hTestContext(t), options)
 	running, _ := ep.beginSession() // a start that is still on its way out
 	started := make(chan struct{})

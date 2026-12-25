@@ -23,7 +23,7 @@ var (
 // the prefixes in answering, and records the addresses probed.
 func hNAT64Endpoint(t *testing.T, nat64Options *option.WARPNAT64Options, answering ...netip.Prefix) (*WARPEndpoint, *[]netip.AddrPort) {
 	options := option.WARPEndpointOptions{WARPConfig: hWARPConfig(t, hWARPConfigJSON), NAT64: nat64Options}
-	options.Detour = "masque-outer"
+	options.Detour = option.OutboundReference{Tag: "masque-outer"}
 	options.FallbackAddress = hAddrs("2606:4700:d0::a29f:c001")
 	ep := hNewWARP(t, hTestContext(t), options)
 	var (

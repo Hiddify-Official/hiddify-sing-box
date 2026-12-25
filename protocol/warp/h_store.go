@@ -10,7 +10,7 @@ import (
 // behind another detour, which sees another network. The scores it kept under its own keys before
 // join the store once.
 func (w *WARPEndpoint) scanStore() *edgescan.Store {
-	store := edgescan.OpenScannerStore(w.ctx, w.options.Detour, w.uniqueID+"/edge-scanner")
+	store := edgescan.OpenScannerStore(w.ctx, w.options.Detour.Tag, w.uniqueID+"/edge-scanner")
 	store.Adopt(edgescan.KindWARP, w.uniqueID+"/warp-scanner")
 	// the tunnel ratings were saved through warpscan.Save, which adds its suffix
 	store.Adopt(edgescan.KindWARPTunnels, w.uniqueID+tunnelBookSuffix+"/warp-scanner")

@@ -33,9 +33,10 @@ type _MASQUEClientEndpointOptions struct {
 	Version                 int                              `json:"version,omitempty" enum:"0,1,2,3"`
 	DisableVersionFallback  bool                             `json:"disable_version_fallback,omitempty"`
 	HTTP2ConnectMode        string                           `json:"http2_connect_mode,omitempty" enum:"extended,plain"`
-	CapsuleIncludeContextID *bool                            `json:"capsule_include_context_id,omitempty"`
+	DisableCapsuleContextID bool                             `json:"disable_capsule_context_id,omitempty"`
+	CapsuleIncludeContextID *bool                            `json:"capsule_include_context_id,omitempty"` //H: its name, inverted, until 1.15.0-beta.5; see OmitsCapsuleContextID
 	Address                 badoption.Listable[netip.Prefix] `json:"address,omitempty"`
-	AdvertiseRoutes         []netip.Prefix                   `json:"advertise_routes,omitempty"`
+	AdvertiseRoutes         badoption.Listable[netip.Prefix] `json:"advertise_routes,omitempty"`
 	UDPTimeout              badoption.Duration               `json:"udp_timeout,omitempty"`
 	OnDemand                bool                             `json:"on_demand,omitempty"`
 	HTTPClientTransportOptions
@@ -77,7 +78,7 @@ func (o MASQUEClientEndpointOptions) DescribeSchema(builder schema.Builder) (*sc
 
 type MASQUEServerUser struct {
 	VPNServerUser
-	AllowedRoutes []netip.Prefix `json:"allowed_routes,omitempty"`
+	AllowedRoutes badoption.Listable[netip.Prefix] `json:"allowed_routes,omitempty"`
 }
 
 type _MASQUEServerEndpointOptions struct {
@@ -88,7 +89,7 @@ type _MASQUEServerEndpointOptions struct {
 	InboundTLSOptionsContainer
 	Path            string                           `json:"path,omitempty"`
 	Address         badoption.Listable[netip.Prefix] `json:"address"`
-	AdvertiseRoutes []netip.Prefix                   `json:"advertise_routes,omitempty"`
+	AdvertiseRoutes badoption.Listable[netip.Prefix] `json:"advertise_routes,omitempty"`
 	HTTP2Options    HTTP2Options                     `json:"-"`
 	HTTP3Options    QUICOptions                      `json:"-"`
 }

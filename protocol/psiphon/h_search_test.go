@@ -103,6 +103,13 @@ type hOutbounds struct {
 	outbounds map[string]adapter.Outbound
 }
 
+func (hOutbounds) BindReference(reference option.OutboundReference, tag *string) error {
+	if tag != nil {
+		*tag = reference.Tag
+	}
+	return nil
+}
+
 func (m hOutbounds) Outbound(tag string) (adapter.Outbound, bool) {
 	outbound, loaded := m.outbounds[tag]
 	return outbound, loaded
@@ -118,7 +125,7 @@ func TestH_PsiphonDirectDetour(t *testing.T) {
 	}})
 	create := func(detour string) *Outbound {
 		options := option.PsiphonOutboundOptions{DataDirectory: t.TempDir()}
-		options.Detour = detour
+		options.Detour = option.OutboundReference{Tag: detour}
 		out, err := NewOutbound(ctx, nil, log.NewNOPFactory().Logger(), "psiphon-"+detour, options)
 		require.NoError(t, err)
 		return out.(*Outbound)

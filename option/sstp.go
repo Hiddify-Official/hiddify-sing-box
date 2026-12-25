@@ -49,7 +49,7 @@ type SSTPServerEndpointOptions struct {
 	InboundTLSOptionsContainer
 	Path            string                           `json:"path,omitempty"` //H
 	Address         badoption.Listable[netip.Prefix] `json:"address"`
-	AdvertiseRoutes []netip.Prefix                   `json:"advertise_routes,omitempty"`
+	AdvertiseRoutes badoption.Listable[netip.Prefix] `json:"advertise_routes,omitempty"`
 	Users           []VPNServerUser                  `json:"users,omitempty"`
 	DNS             badoption.Listable[netip.Addr]   `json:"dns,omitempty"`
 	SearchDomains   badoption.Listable[string]       `json:"search_domains,omitempty"`

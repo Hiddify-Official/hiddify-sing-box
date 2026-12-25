@@ -18,13 +18,13 @@ import (
 	"github.com/sagernet/sing-box/hiddify/warpscan"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing-wireguard/hiddify"
 	E "github.com/sagernet/sing/common/exceptions"
 	F "github.com/sagernet/sing/common/format"
 	"github.com/sagernet/sing/common/json/badoption"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/sing/service"
-	"github.com/sagernet/wireguard-go/hiddify"
 	"github.com/stretchr/testify/require"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
@@ -72,6 +72,13 @@ func (o *hFakeOutbound) ListenPacket(ctx context.Context, destination M.Socksadd
 type hFakeOutboundManager struct {
 	adapter.OutboundManager
 	outbounds []adapter.Outbound
+}
+
+func (hFakeOutboundManager) BindReference(reference option.OutboundReference, tag *string) error {
+	if tag != nil {
+		*tag = reference.Tag
+	}
+	return nil
 }
 
 func (m *hFakeOutboundManager) Outbounds() []adapter.Outbound {
@@ -202,7 +209,7 @@ func hNewWARP(t *testing.T, ctx context.Context, options option.WARPEndpointOpti
 
 func TestH_NewWARPEndpointMetadata(t *testing.T) {
 	options := option.WARPEndpointOptions{Profile: option.WARPProfile{Detour: "profile-out"}}
-	options.Detour = "wg-out"
+	options.Detour = option.OutboundReference{Tag: "wg-out"}
 	ep := hNewWARP(t, hTestContext(t), options)
 	require.Equal(t, C.TypeWARP, ep.Type())
 	require.Equal(t, "warp-tag", ep.Tag())
@@ -216,7 +223,7 @@ func TestH_NewWARPEndpointMetadata(t *testing.T) {
 
 func TestH_WARPStartFailureLeavesEndpointUninitialized(t *testing.T) {
 	options := option.WARPEndpointOptions{WARPConfig: hWARPConfig(t, hWARPConfigJSON)}
-	options.Detour = "missing-detour"
+	options.Detour = option.OutboundReference{Tag: "missing-detour"}
 	ep := hNewWARP(t, hShortContext(t), options)
 	ep.startHandler()
 
@@ -232,7 +239,7 @@ func TestH_WARPStartFailureLeavesEndpointUninitialized(t *testing.T) {
 
 func TestH_WARPStartPostStartRunsHandler(t *testing.T) {
 	options := option.WARPEndpointOptions{WARPConfig: hWARPConfig(t, hWARPConfigJSON), AWG: &option.AwgOptions{Jc: 3}}
-	options.Detour = "missing-detour"
+	options.Detour = option.OutboundReference{Tag: "missing-detour"}
 	ep := hNewWARP(t, hTestContext(t), options)
 	require.NoError(t, htest.Start(ep, adapter.StartStatePostStart))
 	done := make(chan bool, 1)
@@ -251,7 +258,7 @@ func TestH_WARPUsesCachedConfig(t *testing.T) {
 	cache := &hFakeCacheFile{store: map[string]*adapter.SavedBinary{"unique": {Content: cached}}}
 	ctx := service.ContextWith[adapter.CacheFile](hShortContext(t), cache)
 	options := option.WARPEndpointOptions{UniqueIdentifier: "unique"}
-	options.Detour = "missing-detour"
+	options.Detour = option.OutboundReference{Tag: "missing-detour"}
 	ep := hNewWARP(t, ctx, options)
 	ep.startHandler()
 	require.Contains(t, cache.loads, "unique", "the device saved before is read")
@@ -261,7 +268,7 @@ func TestH_WARPUsesCachedConfig(t *testing.T) {
 	cache = &hFakeCacheFile{store: map[string]*adapter.SavedBinary{"warp-tag": {Content: cached}}}
 	ctx = service.ContextWith[adapter.CacheFile](hShortContext(t), cache)
 	options = option.WARPEndpointOptions{WARPConfig: hWARPConfig(t, hWARPConfigJSON), Profile: option.WARPProfile{Recreate: true}}
-	options.Detour = "missing-detour"
+	options.Detour = option.OutboundReference{Tag: "missing-detour"}
 	ep = hNewWARP(t, ctx, options)
 	ep.startHandler()
 	require.True(t, ep.currentProfile().inline, "the profile in the config is used")
@@ -332,7 +339,7 @@ func TestH_WARPIncompleteProfileIsNotUsed(t *testing.T) {
 	store.add(saved)
 	store.release()
 	options := option.WARPEndpointOptions{WARPConfig: hWARPConfig(t, incomplete)}
-	options.Detour = "missing-detour" // the tunnel cannot start: the test stays off the network
+	options.Detour = option.OutboundReference{Tag: "missing-detour"} // the tunnel cannot start: the test stays off the network
 	ep := hNewWARP(t, ctx, options)
 	var registrations int
 	ep.registerWith = func(kind string) (*warpProfile, error) {

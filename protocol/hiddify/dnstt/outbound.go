@@ -94,11 +94,11 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
-	dialerControl, _ := defaultDialer.UDPListenerControl()
+	dialerControl := defaultDialer.UDPListenerControl()
 	for i := range resolvers {
 		resolvers[i].Resolver.DialerControl = dialerControl
 	}
-	if options.Detour != "" {
+	if options.Detour.Tag != "" {
 		logger.Warn("dnstt: detour is not supported, the DNS queries go out directly")
 	}
 	if options.RecordType == "" {

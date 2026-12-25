@@ -29,7 +29,7 @@ func TestH_PsiphonScannerEnabled(t *testing.T) {
 	on, off := true, false
 	require.True(t, scannerEnabled(option.PsiphonOutboundOptions{}))
 	behind := option.PsiphonOutboundOptions{}
-	behind.Detour = "select"
+	behind.Detour = option.OutboundReference{Tag: "select"}
 	require.False(t, scannerEnabled(behind), "extra security: the main proxy already gets out")
 	require.False(t, scannerEnabled(option.PsiphonOutboundOptions{UpstreamProxyURL: "socks5://127.0.0.1:1"}))
 	behind.Scanner = &option.PsiphonScannerOptions{Enabled: &on}
@@ -56,7 +56,7 @@ func TestH_PsiphonTunnelProtocols(t *testing.T) {
 	require.NoError(t, first.Commit(false))
 
 	behind := option.PsiphonOutboundOptions{DataDirectory: t.TempDir()}
-	behind.Detour = "select"
+	behind.Detour = option.OutboundReference{Tag: "select"}
 	chained, err := buildConfig(behind, time.Minute, "chained")
 	require.NoError(t, err)
 	require.Equal(t, chainedProtocols, []string(chained.LimitTunnelProtocols))

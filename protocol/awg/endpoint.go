@@ -54,7 +54,7 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	if options.MTU == 0 {
 		options.MTU = 1408
 	}
-	if options.Detour != "" && options.ListenPort != 0 { //H: a server listens itself, as WireGuard's
+	if options.Detour.Tag != "" && options.ListenPort != 0 { //H: a server listens itself, as WireGuard's
 		return nil, E.New("`listen_port` is conflict with `detour`") //H
 	} //H
 

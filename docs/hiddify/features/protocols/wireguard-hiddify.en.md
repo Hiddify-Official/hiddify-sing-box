@@ -65,17 +65,20 @@ WireGuard accepts a packet from a peer only when its source address is in that p
 inbound. So do flows forwarded packet by packet (ICMP, traffic to another endpoint) and DNS queries
 the endpoint hijacks. When `allowed_ips` of named peers overlap, the most specific prefix wins.
 
-### Recovery (Hiddify's wireguard-go)
+### Recovery
 
-The endpoint runs on Hiddify's copy of wireguard-go (`replace/wireguard-go`), which adds:
+The endpoint runs on sing-box's own WireGuard, [sing-wireguard](https://github.com/SagerNet/sing-wireguard), in Hiddify's copy
+(`replace/sing-wireguard`). It does this:
 
 - **New port after failed handshakes.** A handshake that keeps failing from the same socket rarely
   recovers. After 3 unanswered initiations (about 15 seconds) while the peer has no valid session,
   or when a handshake cycle gives up, the socket is reopened on a new random port, which gives a
   new UDP flow. A configured `listen_port` is kept. This happens at most once every 90 seconds.
-- **Reopen when receiving fails.** If the socket returns a permanent error, or ten errors in a row,
-  the socket is reopened one second later. Before, the tunnel stopped receiving until the network
-  changed.
+- **Reopen when receiving fails.** A socket that returns an error is reopened, at most once a second.
+- **Reopen when opening failed.** When the socket cannot be opened (no usable interface yet, or the port is taken), the core starts
+  anyway, and the next connection or network change tries again.
+- **A new handshake when WARP refuses the session.** WARP says so when the client's port changed; the tunnel does not wait 15 seconds
+  to notice.
 - **IPv4 kept without IPv6.** When the endpoint opens its own sockets (no `detour`) and the IPv6
   socket cannot be opened (IPv6 off, or no IPv6 on the bound interface), the endpoint keeps
   working on IPv4. Before, it did not start.
@@ -132,6 +135,13 @@ connections stall on their first full-size packet.
   to the largest value the first layer can carry.
 - It is on by default, with or without a `detour`; `"mtu_discovery": false` turns it off. It does
   not run with `"system": true`.
+
+### More than one peer
+
+Since sing-box 1.15.0-beta.6 a peer can have a `tag`, and an outbound reference can name it: `{"tag": "wg-out", "peer": "home"}` in a
+rule's `outbound`, in `final`, in a `detour` or in a group. The peers then have no `allowed_ips`: the endpoint's own tag is the first
+peer. `allowed_ips` still works and routes by address, as before; sing-box plans to remove it in 1.17. A config that names a peer this way
+cannot be hot reloaded: the core has to restart.
 
 ## Configuration
 

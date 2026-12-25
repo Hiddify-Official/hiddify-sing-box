@@ -26,14 +26,14 @@ const (
 
 // followDetourMoves follows a group detour for the current start.
 func (w *WARPEndpoint) followDetourMoves(done <-chan struct{}) {
-	if w.options.Detour == "" {
+	if w.options.Detour.Tag == "" {
 		return
 	}
 	outboundManager := service.FromContext[adapter.OutboundManager](w.ctx)
 	if outboundManager == nil {
 		return
 	}
-	detour, loaded := outboundManager.Outbound(w.options.Detour)
+	detour, loaded := outboundManager.Outbound(w.options.Detour.Tag)
 	if !loaded {
 		return
 	}

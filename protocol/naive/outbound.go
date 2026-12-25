@@ -174,9 +174,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	}
 	var quicCongestionControl cronet.QUICCongestionControl
 	switch options.QUICCongestionControl {
-	case "":
-		quicCongestionControl = cronet.QUICCongestionControlDefault
-	case "bbr":
+	case "", "bbr": //H: as the inbound
 		quicCongestionControl = cronet.QUICCongestionControlBBR
 	case "bbr2":
 		quicCongestionControl = cronet.QUICCongestionControlBBRv2

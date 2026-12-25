@@ -12,6 +12,7 @@ import (
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/common/bufio"
 	E "github.com/sagernet/sing/common/exceptions"
+	"github.com/sagernet/sing/common/json"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/sing/service"
@@ -608,4 +609,27 @@ func (c *lazyPacketConn) WriterReplaceable() bool {
 
 func (c *lazyPacketConn) Upstream() any {
 	return c.NetPacketConn
+}
+
+// DeriveOutbound is the real outbound's, for a reference with parameters ({"tag": ..., "peer": ...}): the
+// real one is created for it and stays, as the derived outbound goes through it.
+func (l *Lazy) DeriveOutbound(parameters json.RawMessage) (adapter.Outbound, error) {
+	inner, release, err := l.Hold()
+	if err != nil {
+		return nil, err
+	}
+	provider, supported := inner.(adapter.ParameterizedOutbound)
+	if !supported {
+		release()
+		return nil, E.New(l.kind, "/", l.typ, "[", l.tag, "] does not support parameters")
+	}
+	derived, err := provider.DeriveOutbound(parameters)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	if derived == inner { // the parameters name what the outbound is anyway: the stand-in's own tag
+		return l, nil
+	}
+	return derived, nil
 }

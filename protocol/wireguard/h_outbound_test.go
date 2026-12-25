@@ -55,7 +55,7 @@ func TestH_RegisterLegacyOutbound(t *testing.T) {
 
 func TestH_LegacyOutboundOptionValidation(t *testing.T) {
 	options := hLegacyOptions(t)
-	options.Detour = "other"
+	options.Detour = option.OutboundReference{Tag: "other"}
 	options.GSO = true
 	_, err := hNewLegacy(t, options)
 	require.ErrorContains(t, err, "gso is conflict with detour")
@@ -63,7 +63,7 @@ func TestH_LegacyOutboundOptionValidation(t *testing.T) {
 	options = hLegacyOptions(t)
 	options.PrivateKey = "!!"
 	_, err = hNewLegacy(t, options)
-	require.ErrorContains(t, err, "decode private key")
+	require.ErrorContains(t, err, "parse private key")
 
 	options = hLegacyOptions(t)
 	options.PrivateKey = ""
@@ -90,10 +90,10 @@ func TestH_LegacyOutboundMetadata(t *testing.T) {
 	require.Equal(t, "legacy", o.Tag())
 	require.Equal(t, []string{N.NetworkTCP, N.NetworkUDP, N.NetworkICMP}, o.Network())
 	require.False(t, o.PreferredDomain(nil, "example.com"))
-	require.Nil(t, o.endpoint.Lookup(netip.MustParseAddr("1.1.1.1")), "no routes before start")
+	require.False(t, o.PreferredAddress(nil, netip.MustParseAddr("1.1.1.1")), "no routes before start")
 	require.Equal(t, adapter.PreMatchContinue, o.PreMatchFlow(N.NetworkICMP, netip.MustParseAddr("1.1.1.1")))
 	_, err = o.DialContext(context.Background(), N.NetworkTCP, M.Socksaddr{Port: 80})
-	require.ErrorContains(t, err, "invalid destination")
+	require.ErrorContains(t, err, "not ready")
 	_, err = o.ListenPacket(context.Background(), M.Socksaddr{Port: 53})
 	require.Error(t, err)
 }
@@ -109,8 +109,7 @@ func TestH_LegacyOutboundStartWithoutInitialize(t *testing.T) {
 }
 
 func hStartLegacy(t *testing.T, o *Outbound) {
-	require.NoError(t, o.endpoint.Initialize(nil))
-	t.Cleanup(func() { o.Close() })
+	require.NoError(t, htest.Start(o, adapter.StartStateInitialize))
 	require.NoError(t, htest.Start(o, adapter.StartStateStart))
 	require.NoError(t, htest.Start(o, adapter.StartStatePostStart))
 }

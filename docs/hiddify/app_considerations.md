@@ -14,8 +14,28 @@ do about it. Items marked **Required** break or misbehave until they are handled
 
 ## Build
 
+- **sing-box v1.15.0-beta.6.** Merged with v1.15.0-beta.4 as the merge base. What hiddify-core and the app must change:
+  - **Required:** WireGuard and Tailscale are sing-box's own modules now, `sing-wireguard` and `sing-tailscale`. `replace/wireguard-go`
+    and `replace/tailscale` are gone; the forks `replace/sing-wireguard` and `replace/sing-tailscale` (`github.com/hiddify/`, branch `main`)
+    are new. The first holds the noise options: `github.com/sagernet/wireguard-go/hiddify` is `github.com/sagernet/sing-wireguard/hiddify`. In the `go.mod` of hiddify-core and
+    ray2sing, `replace` lines for `sing-wireguard` and `sing-tailscale` take the place of the two old ones. The `sing-tailscale` fork has no
+    change of its own yet.
+  - **Required:** outbound references are `option.OutboundReference`, not strings: `detour`, `final`, a rule's `outbound`,
+    `download_detour`, and `outbounds` and `default` of a selector or URL test. In JSON a plain tag is written and read as before.
+    `option.OutboundReferences(tags...)` and `option.OutboundTags(references)` convert lists. Code that renames a tag should set only `.Tag`:
+    the rest are the parameters of the reference.
+  - A config with a reference that has parameters (a WireGuard `peer`, a Tailscale `exit_node`) is not hot reloaded:
+    `HotReload` says so, and the core has to be started again.
+  - `capsule_include_context_id` of `masque-client` is `disable_capsule_context_id` now, with the opposite meaning. The old name is still
+    read. With `"protocol": "cf-connect-ip"` (WARP) the context ID is left out by default: WARP over HTTP/2 carries nothing with it. The
+    `warp` endpoint and the `masque` outbound do this by themselves and have no such option.
+  - Tailcat's `derp_servers` objects with `host`, `ipv4`, `ipv6`, `derp_port` and `cert_name` are still read, next to the new `server` and `tls`
+    fields.
+  - The `ts_omit_*` build tags have no effect any more.
+  - The core can report goroutines that stay after a stop (libbox `NewLeakReporter`), in `crash_reports` as `leak.txt`. Like the
+    other reports it has no configuration in it.
 - **Submodules.** The core now uses six forks under `replace/`, each a git submodule on its own
-  branch: `wireguard-go` (v5), `sing-tun` (dev), `gvisor` (go), `amneziawg-go` (v5), `sing-mux`
+  branch: `sing-wireguard` (main), `sing-tun` (dev), `gvisor` (go), `amneziawg-go` (v5), `sing-mux`
   (v5), plus the existing ones. `go.mod` and `test/go.mod` point at them with `replace`.
   **Required:** hiddify-core and every CI or gomobile build must check out submodules recursively
   (`git submodule update --init --recursive`), or the build fails on missing modules.
@@ -81,12 +101,7 @@ do about it. Items marked **Required** break or misbehave until they are handled
   hiddify-core must move `github.com/xtls/libxray` to a release built on the same Xray commit, or
   `./v2/...` stops compiling.
 - **Tailscale.** hiddify-core builds with `with_tailscale` again, with upstream's `ts_omit_*`
-  tags (hiddify-app#2839), after `573719dd5` had left it out. The `tailscale` endpoint compiles
-  against the wireguard-go fork again: `looksLikeInitiationMsg` in the tailscale fork compares the
-  default initiation type, since the fork's `MessageInitiationType` is a `uint32` global that an
-  AWG device with magic headers changes. That global is shared by every WireGuard device of the
-  process, Tailscale's included: an AWG endpoint with `h1`..`h4` beside a WireGuard or Tailscale
-  one changes their message types too (not fixed here). hiddify-core routes the tailnet to the
+  tags (hiddify-app#2839), after `573719dd5` had left it out. hiddify-core routes the tailnet to the
   endpoint instead of offering it as a proxy, unless it has an `exit_node`.
 
 - **sing-box v1.15.0-beta.1.** The fork is now on upstream v1.15.0-beta.1, merged (not rebased)

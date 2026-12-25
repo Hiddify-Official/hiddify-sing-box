@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sagernet/sing-box/common/leakcheck"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -41,8 +43,7 @@ func TestH_CrashReportsArePruned(t *testing.T) {
 	reportsDir := filepath.Join(sWorkingPath, "crash_reports")
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for i := range maxReports + 8 {
-		path, err := nextAvailableReportPath(reportsDir, start.Add(time.Duration(i)*time.Hour))
-		require.NoError(t, err)
+		path := filepath.Join(reportsDir, start.Add(time.Duration(i)*time.Hour).Format("2006-01-02T15-04-05"))
 		require.NoError(t, os.MkdirAll(path, 0o700))
 		require.NoError(t, os.WriteFile(filepath.Join(path, "go.log"), []byte("panic: "+strconv.Itoa(i)), 0o600))
 	}
@@ -70,4 +71,27 @@ func TestH_CrashReportKeepsTheBeginning(t *testing.T) {
 	archived, err := os.ReadFile(filepath.Join(reportsDir, reports[0].Name(), "go.log"))
 	require.NoError(t, err)
 	require.Equal(t, content[:maxCrashLogSize], archived)
+}
+
+// A leak report has the goroutines, never the configuration, and the old reports go with it too.
+func TestH_LeakReportWithoutConfiguration(t *testing.T) {
+	hReportPaths(t)
+	require.NoError(t, os.WriteFile(configSnapshotPath(), []byte(`{"outbounds":[]}`), 0o600))
+	report := NewLeakReporter()
+	for i := range maxReports + 2 {
+		report(leakcheck.Result{
+			Reason: leakcheck.ReasonStop, CheckedAt: time.Now().Add(time.Duration(i) * time.Hour),
+			Stacks: []byte("goroutine 1 [running]"), Configuration: []byte("secret"),
+		})
+	}
+	reportsDir := filepath.Join(sWorkingPath, "crash_reports")
+	reports, err := os.ReadDir(reportsDir)
+	require.NoError(t, err)
+	require.Len(t, reports, maxReports)
+	for _, directory := range reports {
+		_, err = os.Stat(filepath.Join(reportsDir, directory.Name(), "leak.txt"))
+		require.NoError(t, err)
+		_, err = os.Stat(filepath.Join(reportsDir, directory.Name(), "configuration.json"))
+		require.True(t, os.IsNotExist(err), "the report carries the configuration")
+	}
 }
