@@ -28,7 +28,7 @@ func TestH_MASQUEConnectOptionsValidate(t *testing.T) {
 
 	check, err := dataCheckOptions(option.MASQUEOutboundOptions{MASQUEConnectOptions: option.MASQUEConnectOptions{DataCheck: &option.MASQUEDataCheckOptions{Enabled: true}}})
 	require.NoError(t, err)
-	require.Equal(t, masque.DataCheckOptions{Enabled: true, Timeout: 10 * time.Second, Answers: 2, Resend: 700 * time.Millisecond, Download: 100 * 1024, DownloadIdle: 5 * time.Second}, check)
+	require.Equal(t, masque.DataCheckOptions{Enabled: true, Timeout: 10 * time.Second, Answers: 2, Resend: 700 * time.Millisecond, Packets: masque.DefaultDataCheckPackets, Flows: masque.DefaultDataCheckFlows, Download: 100 * 1024, DownloadIdle: 5 * time.Second}, check)
 	check, err = dataCheckOptions(option.MASQUEOutboundOptions{MASQUEConnectOptions: option.MASQUEConnectOptions{DataCheck: &option.MASQUEDataCheckOptions{
 		Enabled: true, Timeout: badoption.Duration(time.Second), Answers: 1, Resolvers: []netip.Addr{netip.MustParseAddr("1.1.1.1")},
 	}}})

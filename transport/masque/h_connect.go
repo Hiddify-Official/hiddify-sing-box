@@ -88,6 +88,7 @@ func (e *Tunnel) connectLeg(ctx context.Context, http2 bool) (*connection, net.A
 	}
 	tlsConfigFor := e.options.TLSConfigFor
 	e.endpointAccess.Unlock()
+	endpoint = flowEndpoint(ctx, endpoint)
 	tlsConfig := e.options.TLSConfig
 	if tlsConfigFor != nil {
 		tlsConfig = tlsConfigFor(http2)
@@ -128,6 +129,9 @@ func (e *Tunnel) connectLeg(ctx context.Context, http2 bool) (*connection, net.A
 		closeConn := func() { closeOnce.Do(conn.close) }
 		start := time.Now()
 		err = checkData(e, ctx, conn.ipConn, closeConn)
+		if err == nil && !http2 && e.options.DataCheck.Packets > 0 { // nor only the first packets of the flow (h_flow_check.go)
+			err = checkFlow(e, ctx, conn.ipConn, closeConn)
+		}
 		if err == nil && e.options.DataCheck.Download > 0 { // nor only small packets (h_download_check.go)
 			err = checkDownload(e, ctx, conn.ipConn, closeConn)
 		}
@@ -154,7 +158,7 @@ func (e *Tunnel) connect(ctx context.Context) (*connection, error) {
 }
 
 func (e *Tunnel) connectReported(ctx context.Context, http2 bool) (*connection, error) {
-	conn, endpoint, elapsed, err := e.connectLegRetrying(ctx, http2) // a server without MASQUE is tried again at once
+	conn, endpoint, elapsed, err := e.connectLegSearching(ctx, http2) // a server without MASQUE is tried again at once
 	e.report(ctx, endpoint, http2, elapsed, err)
 	return conn, err
 }
@@ -189,7 +193,7 @@ func (e *Tunnel) connectAuto(attemptCtx context.Context) (*connection, error) {
 	results := make(chan legResult, 2)
 	startLeg := func(http2 bool) {
 		go func() {
-			conn, endpoint, elapsed, err := e.connectLegRetrying(ctx, http2)
+			conn, endpoint, elapsed, err := e.connectLegSearching(ctx, http2)
 			results <- legResult{http2, conn, endpoint, elapsed, err}
 		}()
 	}
