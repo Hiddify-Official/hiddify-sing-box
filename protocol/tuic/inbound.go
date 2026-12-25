@@ -1,6 +1,7 @@
 package tuic
 
 import (
+	"cmp"
 	"context"
 	"net"
 	"time"
@@ -76,7 +77,7 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 			InitialPacketSize:       options.InitialPacketSize,
 			DisablePathMTUDiscovery: options.DisablePathMTUDiscovery,
 		},
-		CongestionControl: options.CongestionControl,
+		CongestionControl: cmp.Or(options.CongestionControl, "bbr"), //H: Cubic stops on a line that loses packets
 		AuthTimeout:       time.Duration(options.AuthTimeout),
 		ZeroRTTHandshake:  options.ZeroRTTHandshake,
 		Heartbeat:         time.Duration(options.Heartbeat),

@@ -15,6 +15,7 @@ import (
 	"github.com/sagernet/sing-box/common/listener"
 	"github.com/sagernet/sing-box/common/sourceaddr"
 	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/hiddify/tcpcc" //H
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/service/powerreport"
 	"github.com/sagernet/sing-tun"
@@ -82,6 +83,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
 	}
 	socketBufferFunc := control.UDPSocketBuffer(listener.UDPSocketBufferSize())
 	dialer.Control = control.Append(dialer.Control, socketBufferFunc)
+	dialer.Control = control.Append(dialer.Control, tcpcc.Control(options.TCPCongestion)) //H
 	listenConfig.Control = control.Append(listenConfig.Control, socketBufferFunc)
 	if options.BindInterface != "" {
 		if !(C.IsLinux || C.IsDarwin || C.IsWindows) {
