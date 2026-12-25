@@ -155,6 +155,11 @@ func (s *masqueScanner) currentNetwork() warpscan.NetworkInfo {
 	return network
 }
 
+func (s *masqueScanner) setLineCuts(cuts bool) {
+	s.store.SetLineCuts(cuts)
+	s.save()
+}
+
 func (s *masqueScanner) save() {
 	if err := s.store.Save(); err != nil {
 		s.logger.WarnContext(s.ctx, "WARP scanner: save scores: ", err)

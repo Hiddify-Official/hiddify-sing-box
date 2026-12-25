@@ -68,9 +68,9 @@ func (t *hDataTunnel) ListenPacket(context.Context, M.Socksaddr) (net.PacketConn
 }
 
 func hFastDataCheck(t *testing.T) {
-	idle, most, poll := dataCheckIdle, dataCheckMost, dataCheckPoll
-	dataCheckIdle, dataCheckMost, dataCheckPoll = 200*time.Millisecond, 2*time.Second, 10*time.Millisecond
-	t.Cleanup(func() { dataCheckIdle, dataCheckMost, dataCheckPoll = idle, most, poll })
+	idle, stall, most, poll := dataCheckIdle, dataCheckStall, dataCheckMost, dataCheckPoll
+	dataCheckIdle, dataCheckStall, dataCheckMost, dataCheckPoll = 200*time.Millisecond, 200*time.Millisecond, 2*time.Second, 10*time.Millisecond
+	t.Cleanup(func() { dataCheckIdle, dataCheckStall, dataCheckMost, dataCheckPoll = idle, stall, most, poll })
 }
 
 func hSilent(ctx context.Context, _ M.Socksaddr) (net.Conn, error) {

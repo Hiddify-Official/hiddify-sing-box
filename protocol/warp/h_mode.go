@@ -32,6 +32,8 @@ const (
 	// gets: a single lost packet must not lose the race.
 	raceTimeout  = 5 * time.Second
 	raceAttempts = 2
+	// raceGrace is how long the others have once one answered.
+	raceGrace = 1500 * time.Millisecond
 
 	// While the endpoint is not connected, it is checked every healthInterval: after
 	// healthAfter, its device is asked about (at most every profileCheckInterval), and in auto
@@ -278,6 +280,9 @@ func (w *WARPEndpoint) confirmAuto(session *warpSession, mode string) {
 	if !w.detourReady() { // nothing gets through a detour that is down: no tunnel is to blame
 		w.restart("auto mode: the detour is not ready")
 		return
+	}
+	if inner != nil && w.scannerEnabled() && !w.paused() {
+		w.scanStore().SetLineCuts(true) // MASQUE then searches at once
 	}
 	w.leaveTunnel(session, mode, problem)
 }
@@ -704,6 +709,9 @@ func (w *WARPEndpoint) raceModes(done <-chan struct{}) tunnelRace {
 	for range probes {
 		got := <-answers
 		if got.rtt >= 0 {
+			if len(race.answered) == 0 {
+				defer time.AfterFunc(raceGrace, cancel).Stop()
+			}
 			race.answered[got.mode] = got.rtt
 		} else {
 			race.silent = append(race.silent, got.mode)

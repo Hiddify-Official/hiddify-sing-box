@@ -43,9 +43,10 @@ var (
 		netip.MustParseAddrPort("1.1.1.1:80"),
 		netip.MustParseAddrPort("8.8.8.8:53"),
 	}
-	dataCheckIdle = 6 * time.Second // how long nothing may come in
-	dataCheckMost = 15 * time.Second
-	dataCheckPoll = 200 * time.Millisecond
+	dataCheckIdle  = 6 * time.Second // how long nothing may come in
+	dataCheckStall = 3 * time.Second // the same once something came
+	dataCheckMost  = 15 * time.Second
+	dataCheckPoll  = 200 * time.Millisecond
 	// the packets of outlasts, which go to an address for documentation: nobody answers them
 	dataCheckPackets = 200
 	dataCheckPause   = 2 * time.Millisecond
@@ -100,7 +101,7 @@ func outlasts(ctx context.Context, inner adapter.Outbound) error {
 		return ctx.Err()
 	case <-accepted:
 		return nil
-	case <-time.After(dataCheckIdle):
+	case <-time.After(dataCheckStall):
 		return E.New("it was cut off within ", dataCheckPackets, " packets")
 	}
 }
@@ -149,8 +150,12 @@ func checkDownload(ctx context.Context, inner adapter.Outbound) error {
 			if current := accepted.Load() + received.Load(); current != last {
 				last, lastAt = current, now
 			}
+			idle := dataCheckIdle
+			if last > 0 {
+				idle = dataCheckStall
+			}
 			switch {
-			case now.Sub(lastAt) < dataCheckIdle:
+			case now.Sub(lastAt) < idle:
 				if now.Sub(start) >= dataCheckMost {
 					return nil // it is slow
 				}

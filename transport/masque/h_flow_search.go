@@ -33,10 +33,23 @@ func (e *Tunnel) connectLegSearching(ctx context.Context, http2 bool) (*connecti
 		if !search || !errors.As(err, &cut) || ctx.Err() != nil {
 			return conn, endpoint, elapsed, err
 		}
-		e.flowsCut.Store(true)
+		e.setFlowsCut(true)
 		e.logger.InfoContext(e.ctx, "MASQUE: ", endpoint, ": ", err, "; looking for one that is not, ", e.options.DataCheck.Flows, " at a time")
 	}
 	return e.searchFlow(ctx)
+}
+
+// SetFlowsCut tells before the tunnel starts whether the line cut connections off when it was last seen: the tunnel
+// then searches at once. changed is called with what it sees itself.
+func (e *Tunnel) SetFlowsCut(cut bool, changed func(cut bool)) {
+	e.flowsCut.Store(cut)
+	e.onFlowsCut = changed
+}
+
+func (e *Tunnel) setFlowsCut(cut bool) {
+	if e.flowsCut.Swap(cut) != cut && e.onFlowsCut != nil {
+		e.onFlowsCut(cut)
+	}
 }
 
 type flowEndpointKey struct{}
@@ -128,6 +141,9 @@ func (e *Tunnel) searchFlow(ctx context.Context) (*connection, net.Addr, time.Du
 			e.endpointAccess.Lock()
 			e.options.Endpoint = last.endpoint
 			e.endpointAccess.Unlock()
+			if cuts == 0 && pending == e.options.DataCheck.Flows-1 { // the first of them passed: it may be the line that changed
+				e.setFlowsCut(false)
+			}
 			e.logger.InfoContext(e.ctx, "MASQUE: a connection to ", last.endpoint, " is not cut off, after ", cuts, " that were")
 			return last.conn, last.endpoint, last.elapsed, nil
 		}

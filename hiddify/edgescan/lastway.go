@@ -34,6 +34,24 @@ func (w LastWay) Method(name string) string {
 	return w.Methods[name]
 }
 
+// lineCutsKey keeps that a line cut connections to WARP off (see transport/masque/h_flow_check.go).
+const lineCutsKey = "warp/cut"
+
+// LineCuts reports whether the line did when it was last seen.
+func (s *Store) LineCuts() bool {
+	_, cuts := s.LastWay(lineCutsKey)
+	return cuts
+}
+
+// SetLineCuts keeps that the line cuts connections off, or no longer does.
+func (s *Store) SetLineCuts(cuts bool) {
+	if cuts {
+		s.RememberWay(lineCutsKey, LastWay{})
+	} else {
+		s.ForgetWay(lineCutsKey)
+	}
+}
+
 // LastWay returns the way through kept under key, unless it is older than Lifetime.
 func (s *Store) LastWay(key string) (LastWay, bool) {
 	s.access.Lock()

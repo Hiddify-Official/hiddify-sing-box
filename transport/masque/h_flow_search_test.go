@@ -74,7 +74,11 @@ func hFlowTunnel(t *testing.T, good func(call int, endpoint string) bool) (*Tunn
 	t.Helper()
 	flows := &hFlows{}
 	originalConnect, originalData, originalFlow := connectTunnel, checkData, checkFlow
-	t.Cleanup(func() { connectTunnel, checkData, checkFlow = originalConnect, originalData, originalFlow })
+	t.Cleanup(func() {
+		require.Eventually(t, func() bool { return flows.running.Load() == 0 }, time.Second, time.Millisecond)
+		time.Sleep(20 * time.Millisecond) // the ones that lost read what is put back here
+		connectTunnel, checkData, checkFlow = originalConnect, originalData, originalFlow
+	})
 	connectTunnel = func(_ context.Context, _ N.Dialer, _ aTLS.Config, _ *quic.Config, _ string, endpoint net.Addr, _ bool) (net.PacketConn, *http3.Transport, *connectip.Conn, *http.Response, error) {
 		return nil, nil, nil, &http.Response{StatusCode: http.StatusOK}, nil
 	}
@@ -127,6 +131,23 @@ func TestH_FlowSearchFindsServer(t *testing.T) {
 	require.EqualValues(t, 6, flows.most.Load())
 	require.Eventually(t, func() bool { return flows.running.Load() == 0 }, time.Second, time.Millisecond, "the others end")
 	require.True(t, tunnel.flowsCut.Load())
+}
+
+// A line that is known to cut is searched at once, until its first connection passes again.
+func TestH_FlowSearchRemembersTheLine(t *testing.T) {
+	var cuts atomic.Bool
+	cuts.Store(true)
+	tunnel, flows := hFlowTunnel(t, func(call int, _ string) bool { return !cuts.Load() || call > 6 })
+	var changes []bool
+	tunnel.SetFlowsCut(true, func(cut bool) { changes = append(changes, cut) })
+	_, err := tunnel.connect(context.Background())
+	require.NoError(t, err)
+	require.EqualValues(t, 6, flows.most.Load(), "no single connection first")
+	require.Empty(t, changes)
+	cuts.Store(false)
+	_, err = tunnel.connect(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, []bool{false}, changes)
 }
 
 // A line that cuts nothing gets one connection.

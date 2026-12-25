@@ -42,6 +42,7 @@ type Tunnel struct {
 	http2Until     time.Time
 	http2Step      int
 	flowsCut       atomic.Bool // H: a connection was cut off on this network; see h_flow_search.go
+	onFlowsCut     func(cut bool)
 	connected      atomic.Bool // H: a connection to the server is up; read without the lock
 
 	lastError atomic.Pointer[error] // H: why the last connect failed, nil once one worked; see LastError

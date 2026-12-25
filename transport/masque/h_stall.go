@@ -165,7 +165,7 @@ func (e *Tunnel) leaveStalled(ctx context.Context) {
 	e.stalled = nil
 	e.mtx.Unlock()
 	if conn != nil && e.searchesFlow(conn.http2) { // the flow was cut off, more likely than the endpoint is down
-		e.flowsCut.Store(true) // and the search goes to other endpoints too
+		e.setFlowsCut(true) // and the search goes to other endpoints too
 		return
 	}
 	if conn != nil && conn.endpoint != nil {

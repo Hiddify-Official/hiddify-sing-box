@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/sagernet/quic-go"
-	M "github.com/sagernet/sing/common/metadata"
 	wgTun "github.com/sagernet/sing-box/hiddify/tundevice"
+	M "github.com/sagernet/sing/common/metadata"
 	"github.com/stretchr/testify/require"
 )
 

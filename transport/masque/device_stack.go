@@ -21,13 +21,13 @@ import (
 	"github.com/sagernet/gvisor/pkg/tcpip/transport/udp"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/hiddify/devicelife" //H
+	wgTun "github.com/sagernet/sing-box/hiddify/tundevice"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing/common/buf"
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
-	wgTun "github.com/sagernet/sing-box/hiddify/tundevice"
 )
 
 type stackDevice struct {

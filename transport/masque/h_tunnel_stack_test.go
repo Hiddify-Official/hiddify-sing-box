@@ -11,10 +11,10 @@ import (
 
 	"github.com/sagernet/gvisor/pkg/tcpip"
 	"github.com/sagernet/gvisor/pkg/tcpip/header"
+	wgTun "github.com/sagernet/sing-box/hiddify/tundevice"
 	"github.com/sagernet/sing-box/log"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
-	wgTun "github.com/sagernet/sing-box/hiddify/tundevice"
 	"github.com/stretchr/testify/require"
 )
 

@@ -270,8 +270,9 @@ func (w *Outbound) startTunnel(appConfig *Config) error {
 	} //H
 	if scanner != nil { //H: scores and failover
 		tunnel.SetFailover(scanner.OnConnected, scanner.NextEndpoint)
-		tunnel.SetTLSConfigFor(scanner.noises.TLSConfig) //H: the server name the scanner found
-		w.tunnelAccess.Lock()                            //H
+		tunnel.SetFlowsCut(scanner.store.LineCuts(), scanner.setLineCuts) //H
+		tunnel.SetTLSConfigFor(scanner.noises.TLSConfig)                  //H: the server name the scanner found
+		w.tunnelAccess.Lock()                                             //H
 		w.scanner = scanner
 		w.tunnelAccess.Unlock() //H
 	} else if rotation := newServerNameRotation(ctx, logger, newMASQUENoises(outboundDialer, tlsConfig), options); rotation.needed() { //H: server_names or a wildcard, without the scanner
