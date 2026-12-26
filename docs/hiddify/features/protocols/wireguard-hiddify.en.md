@@ -72,7 +72,8 @@ The endpoint runs on sing-box's own WireGuard, [sing-wireguard](https://github.c
 
 - **New port after failed handshakes.** A handshake that keeps failing from the same socket rarely
   recovers. After 3 unanswered initiations (about 15 seconds) while the peer has no valid session,
-  or when a handshake cycle gives up, the socket is reopened on a new random port, which gives a
+  after one when the session left what was sent unanswered for 15 seconds (20 seconds after a filter cut
+  the flow), or when a handshake cycle gives up, the socket is reopened on a new random port, which gives a
   new UDP flow. A configured `listen_port` is kept. This happens at most once every 90 seconds.
 - **Reopen when receiving fails.** A socket that returns an error is reopened, at most once a second.
 - **Reopen when opening failed.** When the socket cannot be opened (no usable interface yet, or the port is taken), the core starts

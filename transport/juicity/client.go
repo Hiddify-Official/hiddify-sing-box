@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/sagernet/quic-go"
+	"github.com/sagernet/sing-box/hiddify/quicsilence" //H
 	qtls "github.com/sagernet/sing-quic"
 	"github.com/sagernet/sing/common"
 	"github.com/sagernet/sing/common/buf"
@@ -174,7 +175,7 @@ func (c *Client) openStream(ctx context.Context, withStream bool) (*clientQUICCo
 func (c *Client) pruneLocked() {
 	active := c.conns[:0]
 	for _, conn := range c.conns {
-		if conn.active() {
+		if conn.active() && !quicsilence.Leave(conn.quicConn) { //H
 			active = append(active, conn)
 		}
 	}

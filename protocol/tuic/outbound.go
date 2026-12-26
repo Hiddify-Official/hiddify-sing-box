@@ -12,6 +12,7 @@ import (
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/common/tls"
 	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/hiddify/quicsilence" //H
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	qtls "github.com/sagernet/sing-quic"
@@ -40,7 +41,7 @@ var (
 type Outbound struct {
 	outbound.Adapter
 	logger    logger.ContextLogger
-	client    *tuic.Client
+	client    *quicsilence.Clients[*tuic.Client] //H
 	udpStream bool
 }
 
@@ -77,7 +78,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
-	client, err := tuic.NewClient(tuic.ClientOptions{
+	clientOptions := tuic.ClientOptions{ //H
 		Context:       ctx,
 		Dialer:        dialer.NewSession(outboundDialer), //H: a selector in the detour ends it
 		ServerAddress: options.ServerOptions.Build(),
@@ -97,7 +98,12 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		UDPStream:         tuicUDPStream,
 		ZeroRTTHandshake:  options.ZeroRTTHandshake,
 		Heartbeat:         time.Duration(options.Heartbeat),
-	})
+	} //H
+	client, err := quicsilence.New(ctx, func(ctx context.Context) (*tuic.Client, error) { //H
+		options := clientOptions       //H
+		options.Context = ctx          //H
+		return tuic.NewClient(options) //H
+	}) //H
 	if err != nil {
 		return nil, err
 	}
@@ -113,11 +119,11 @@ func (h *Outbound) DialContext(ctx context.Context, network string, destination 
 	switch N.NetworkName(network) {
 	case N.NetworkTCP:
 		h.logger.InfoContext(ctx, "outbound connection to ", destination)
-		return h.client.DialConn(ctx, destination)
+		return h.client.Get().DialConn(ctx, destination) //H
 	case N.NetworkUDP:
 		if h.udpStream {
 			h.logger.InfoContext(ctx, "outbound stream packet connection to ", destination)
-			streamConn, err := h.client.DialConn(ctx, uot.RequestDestination(uot.Version))
+			streamConn, err := h.client.Get().DialConn(ctx, uot.RequestDestination(uot.Version)) //H
 			if err != nil {
 				return nil, err
 			}
@@ -140,7 +146,7 @@ func (h *Outbound) DialContext(ctx context.Context, network string, destination 
 func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
 	if h.udpStream {
 		h.logger.InfoContext(ctx, "outbound stream packet connection to ", destination)
-		streamConn, err := h.client.DialConn(ctx, uot.RequestDestination(uot.Version))
+		streamConn, err := h.client.Get().DialConn(ctx, uot.RequestDestination(uot.Version)) //H
 		if err != nil {
 			return nil, err
 		}
@@ -150,7 +156,7 @@ func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 		}), nil
 	} else {
 		h.logger.InfoContext(ctx, "outbound packet connection to ", destination)
-		return h.client.ListenPacket(ctx)
+		return h.client.Get().ListenPacket(ctx) //H
 	}
 }
 

@@ -13,7 +13,8 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/tls"
 	C "github.com/sagernet/sing-box/constant"
-	"github.com/sagernet/sing-box/hiddify/quicbbr" //H
+	"github.com/sagernet/sing-box/hiddify/quicbbr"     //H
+	"github.com/sagernet/sing-box/hiddify/quicsilence" //H
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-quic"
 	"github.com/sagernet/sing/common"
@@ -96,13 +97,13 @@ func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, opt
 
 func (c *Client) offer() (*clientConnection, error) {
 	conn := c.conn.Load()
-	if conn != nil && conn.active() {
+	if conn != nil && conn.active() && !quicsilence.Leave(conn.Conn) { //H
 		return conn, nil
 	}
 	c.connAccess.Lock()
 	defer c.connAccess.Unlock()
 	conn = c.conn.Load()
-	if conn != nil && conn.active() {
+	if conn != nil && conn.active() && !quicsilence.Leave(conn.Conn) { //H
 		return conn, nil
 	}
 	conn, err := c.offerNew()

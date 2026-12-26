@@ -108,6 +108,7 @@ func (d *Device) Start(stage adapter.StartStage) error {
 	} //H
 	d.tun = tun        //H
 	d.path.useTun(tun) //H
+	d.watchSilence()   //H
 	d.awgDevice = device.NewDevice(d.tun, d.bind, d.logger)
 	if err := d.awgDevice.IpcSet(d.ipcConfig); err != nil {
 		return E.Cause(err, "set ipc config")

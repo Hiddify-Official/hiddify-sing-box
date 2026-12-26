@@ -11,6 +11,7 @@ import (
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/common/tls"
 	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/hiddify/quicsilence" //H
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-quic/hysteria"
@@ -36,7 +37,7 @@ var (
 type Outbound struct {
 	outbound.Adapter
 	logger logger.ContextLogger
-	client *hysteria.Client
+	client *quicsilence.Clients[*hysteria.Client] //H
 }
 
 func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.HysteriaOutboundOptions) (adapter.Outbound, error) {
@@ -75,7 +76,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	} else {
 		receiveBps = uint64(options.DownMbps) * hysteria.MbpsToBps
 	}
-	client, err := hysteria.NewClient(hysteria.ClientOptions{
+	clientOptions := hysteria.ClientOptions{ //H
 		Context:       ctx,
 		Dialer:        dialer.NewSession(outboundDialer), //H: a selector in the detour ends it
 		Logger:        logger,
@@ -89,7 +90,12 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		TLSConfig:     tlsConfig,
 		QUICOptions:   buildOutboundQUICOptions(options),
 		UDPDisabled:   !common.Contains(networkList, N.NetworkUDP),
-	})
+	} //H
+	client, err := quicsilence.New(ctx, func(ctx context.Context) (*hysteria.Client, error) { //H
+		options := clientOptions           //H
+		options.Context = ctx              //H
+		return hysteria.NewClient(options) //H
+	}) //H
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +110,7 @@ func (h *Outbound) DialContext(ctx context.Context, network string, destination 
 	switch N.NetworkName(network) {
 	case N.NetworkTCP:
 		h.logger.InfoContext(ctx, "outbound connection to ", destination)
-		return h.client.DialConn(ctx, destination)
+		return h.client.Get().DialConn(ctx, destination) //H
 	case N.NetworkUDP:
 		conn, err := h.ListenPacket(ctx, destination)
 		if err != nil {
@@ -118,7 +124,7 @@ func (h *Outbound) DialContext(ctx context.Context, network string, destination 
 
 func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
 	h.logger.InfoContext(ctx, "outbound packet connection to ", destination)
-	return h.client.ListenPacket(ctx, destination)
+	return h.client.Get().ListenPacket(ctx, destination) //H
 }
 
 func (h *Outbound) InterfaceUpdated(ctx context.Context) {
