@@ -23,7 +23,6 @@ import (
 	"github.com/sagernet/sing-box/common/xray/net"
 	"github.com/sagernet/sing-box/common/xray/pipe"
 	"github.com/sagernet/sing-box/common/xray/signal/done"
-	"github.com/sagernet/sing-box/common/xray/uuid"
 	"github.com/sagernet/sing-box/hiddify/quicbbr" //H
 	"github.com/sagernet/sing-box/option"
 	qtls "github.com/sagernet/sing-quic"
@@ -123,8 +122,7 @@ func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
 	mode := c.options.Mode
 	sessionId := ""
 	if c.options.Mode != "stream-one" {
-		sessionIdUuid := uuid.New()
-		sessionId = sessionIdUuid.String()
+		sessionId = hSessionID(options) //H
 	}
 	requestURL := c.baseRequestURL
 	requestURL2 := c.baseRequestURL2
@@ -200,7 +198,7 @@ func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
 		}
 		return &conn, nil
 	}
-	scMaxEachPostBytes := hMinScMaxEachPostBytes(options.GetNormalizedScMaxEachPostBytes()) //H: was a panic that took the whole app down
+	scMaxEachPostBytes := hMinScMaxEachPostBytes(hPostBytes(options)) //H: was a panic that took the whole app down
 	scMinPostsIntervalMs := options.GetNormalizedScMinPostsIntervalMs()
 	maxUploadSize := scMaxEachPostBytes.Rand()
 	// WithSizeLimit(0) will still allow single bytes to pass, and a lot of
@@ -215,9 +213,9 @@ func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
 		uploadPipeWriter,
 		maxUploadSize,
 	}
-	ctx = context.WithoutCancel(ctx)                                 //H: the uploads belong to the conn, which outlives the dial context
-	uploaded = make(chan struct{})                                   //H
-	conn.reader = hNewDrainReader(conn.reader, httpClient, uploaded) //H
+	ctx = context.WithoutCancel(ctx)                     //H: the uploads belong to the conn, which outlives the dial context
+	uploaded = make(chan struct{})                       //H
+	conn.reader = hNewDrainReader(conn.reader, uploaded) //H
 	go func() {
 		var allPosts sync.WaitGroup //H
 		defer func() {              //H
@@ -370,6 +368,7 @@ func getBaseRequestURL(options *option.V2RayXHTTPBaseOptions, dest M.Socksaddr, 
 func createHTTPClient(dest M.Socksaddr, dialer N.Dialer, options *option.V2RayXHTTPBaseOptions, tlsConfig tls.Config) DialerClient {
 	httpVersion := decideHTTPVersion(tlsConfig)
 	var trackConn func(net.Conn) net.Conn //H: set below, once the client exists
+	var silence *hSilence                 //H: the same
 	dialContext := func(ctxInner context.Context) (net.Conn, error) {
 		conn, err := dialer.DialContext(adapter.ContextForMultiplexSession(ctxInner), "tcp", dest) //H: a selector in the detour ends it
 		if err != nil {
@@ -418,7 +417,8 @@ func createHTTPClient(dest M.Socksaddr, dialer N.Dialer, options *option.V2RayXH
 					udpConn.Close()  //H
 					return nil, dErr //H
 				} //H
-				quicbbr.Use(quicConn) //H
+				quicbbr.Use(quicConn)        //H
+				silence.quic.Store(quicConn) //H
 				// quic-go does not close a socket it was given: it stayed open after the connection ended
 				context.AfterFunc(quicConn.Context(), func() { udpConn.Close() }) //H
 				return quicConn, nil                                              //H
@@ -451,10 +451,11 @@ func createHTTPClient(dest M.Socksaddr, dialer N.Dialer, options *option.V2RayXH
 			Transport: transport,
 		},
 		httpVersion:    httpVersion,
-		uploadRawPool:  &sync.Pool{},
 		dialUploadConn: dialContext,
 	}
-	trackConn = client.hTrack //H
+	trackConn = client.hTrack         //H
+	silence = &client.silence         //H
+	silence.born.Store(hSilenceNow()) //H
 	return client
 }
 

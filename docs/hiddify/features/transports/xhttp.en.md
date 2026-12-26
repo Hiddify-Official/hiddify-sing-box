@@ -56,7 +56,7 @@ you put a CDN in front of it. Without TLS (or REALITY), the requests are readabl
 - A TLS client without `alpn` offers `h2` and `http/1.1` and speaks HTTP/2, as Xray's client does.
   A uTLS fingerprint offers the browser's `h2` anyway, so a client that spoke HTTP/1.1 there
   failed against a server that picked `h2`. Set `alpn` to `["http/1.1"]` for a server that only
-  speaks HTTP/1.1. REALITY keeps its own ALPN.
+  speaks HTTP/1.1. REALITY keeps its own ALPN. A TLS server without `alpn` offers the same two.
 - XMUX reuses HTTP connections for several proxy connections; the `xmux` options limit how much
   one HTTP connection is reused. By default, as in Xray, every proxy connection goes over one of
   three shared HTTP connections, so a new proxy connection starts without a TCP and TLS handshake.
@@ -65,6 +65,8 @@ you put a CDN in front of it. Without TLS (or REALITY), the requests are readabl
   the outbound, or a change of network, closes them all at once. With `max_concurrency` 1 every
   proxy connection has an HTTP connection of its own, and these stayed open until
   `h_max_reusable_secs` was over, an HTTP/3 one sending a keepalive every 10 seconds.
+- An HTTP connection that a request got no answer on for 8 seconds, because a filter cut it or a NAT
+  forgot it, takes no new proxy connections: they get a new one. What runs on it goes on.
 - Over HTTP/1.1 the uploads of `packet-up` go on a connection of their own. The client dials it
   while it dials the download's connection, so a new proxy connection starts after the time of
   one TCP and TLS handshake, not two.
@@ -142,15 +144,18 @@ A range field takes a string `"from-to"`, a single number, or `{"from": 1, "to":
 | `x_padding_method` | string | `repeat-x` | `repeat-x` (a run of `X`) or `tokenish` (random base62 text that looks like a token). |
 | `session_placement` | string | `path` | Where the session ID goes: `path`, `query`, `header` or `cookie`. |
 | `session_key` | string | `x_session` (query, cookie), `X-Session` (header) | Name of the session ID's query, header or cookie. |
-| `seq_placement` | string | `path` | Where the packet-up sequence number goes: `path`, `query`, `header` or `cookie`. Must be `path` when `session_placement` is `path`. |
+| `session_id_placement`, `session_id_key` | string | — | Xray's new names of the two above. |
+| `session_id_table` | string | — | Client: the characters of the session ID, or the name of a set: `Base62`, `Alphabet`, `ALPHABET`, `alphabet`, `BASE36`, `base36`, `HEX`, `hex`, `number`. Without it the ID is a UUID. |
+| `session_id_length` | range | — | Client: length of the session ID. Required with `session_id_table`. |
+| `seq_placement` | string | `path` | Where the packet-up sequence number goes: `path`, `query`, `header` or `cookie`. |
 | `seq_key` | string | `x_seq` (query, cookie), `X-Seq` (header) | Name of the sequence number's query, header or cookie. |
-| `uplink_http_method` | string | `POST` | HTTP method of upload requests. `GET` is allowed only in `packet-up`. |
-| `uplink_data_placement` | string | `body` | Where upload data goes: `body`, or `header` / `cookie` (only in `packet-up`). |
+| `uplink_http_method` | string | `POST` | HTTP method of upload requests. `GET` is allowed only in `packet-up`. A server takes any method. |
+| `uplink_data_placement` | string | `auto` | Where upload data goes: `body`, or `header` / `cookie` (only in `packet-up`). `auto` is the body on a client; a server takes the data from any of them (in headers and cookies named by `uplink_data_key`). |
 | `uplink_data_key` | string | `x_data` (cookie), `X-Data` (header) | Name of the header or cookie that carries upload data. |
-| `uplink_chunk_size` | integer | 4096 (header), 3072 (cookie) | Size of each upload data chunk in a header or cookie. At least 64. |
+| `uplink_chunk_size` | range | `3000-4000` (header), `2048-3072` (cookie) | Size of each upload data chunk in a header or cookie. At least 64. |
 | `no_grpc_header` | bool | `false` | Do not send `Content-Type: application/grpc` on upload requests. |
 | `no_sse_header` | bool | `false` | Server: do not send `Content-Type: text/event-stream` on download responses. |
-| `sc_max_each_post_bytes` | range | `1000000` | Largest packet-up upload request, in bytes. |
+| `sc_max_each_post_bytes` | range | `1000000`; `4000` on a client that puts the data in headers or cookies | Largest packet-up upload request, in bytes. Servers take about 8 KB of headers. |
 | `sc_min_posts_interval_ms` | range | `30` | Client: least time between two packet-up uploads, in milliseconds. |
 | `sc_max_buffered_posts` | integer | `30` | Server: packet-up uploads kept while waiting for a missing one. |
 | `sc_stream_up_server_secs` | range | `20-80` | Server: how often, in seconds, it sends padding on a stream-up response so proxies keep it open. |

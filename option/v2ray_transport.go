@@ -178,7 +178,8 @@ type V2RayXHTTPBaseOptions struct {
 	SeqKey               string                 `json:"seq_key,omitempty"`
 	UplinkDataPlacement  string                 `json:"uplink_data_placement,omitempty"`
 	UplinkDataKey        string                 `json:"uplink_data_key,omitempty"`
-	UplinkChunkSize      uint32                 `json:"uplink_chunk_size,omitempty"`
+	UplinkChunkSize      Xbadoption.Range       `json:"uplink_chunk_size"` //H: a range, as Xray's
+	V2RayXHTTPSessionID                         //H: h_v2ray_xhttp_session.go
 	H2Params             *V2RayXHTTPH2Params    `json:"h2_params,omitempty"`
 }
 
@@ -207,6 +208,7 @@ const (
 	PlacementQuery         = "query"
 	PlacementPath          = "path"
 	PlacementBody          = "body"
+	PlacementAuto          = "auto" //H: uplink data: a client uses the body, a server takes what comes
 )
 
 func (c V2RayXHTTPOptions) MarshalJSON() ([]byte, error) {
@@ -248,6 +250,9 @@ func checkV2RayXHTTPBaseOptions(mode string, options *V2RayXHTTPBaseOptions) err
 	if err := options.H2Params.check(); err != nil {
 		return err
 	}
+	if err := options.checkSessionID(); err != nil { //H
+		return err //H
+	} //H
 	// H: unset/empty/zero x_padding_bytes means the Xray default 100-1000 (a zero Range marshals as "",
 	// so re-saved configs carry an empty value); only negative or half-zero ranges are rejected
 	if options.XPaddingBytes == (Xbadoption.Range{}) {
@@ -278,8 +283,8 @@ func checkV2RayXHTTPBaseOptions(mode string, options *V2RayXHTTPBaseOptions) err
 	}
 	switch options.UplinkDataPlacement {
 	case "":
-		options.UplinkDataPlacement = "body"
-	case "body":
+		options.UplinkDataPlacement = PlacementAuto //H: as Xray; a server that takes only the body refused Xray's clients
+	case PlacementAuto, PlacementBody: //H
 	case "cookie", "header":
 		if mode != "packet-up" {
 			return E.New("UplinkDataPlacement can be " + options.UplinkDataPlacement + " only in packet-up mode")
@@ -305,10 +310,7 @@ func checkV2RayXHTTPBaseOptions(mode string, options *V2RayXHTTPBaseOptions) err
 	case "":
 		options.SeqPlacement = "path"
 	case "path":
-	case "cookie", "header", "query":
-		if options.SessionPlacement == "path" {
-			return E.New("SeqPlacement must be path when SessionPlacement is path")
-		}
+	case "cookie", "header", "query": //H: also with the session in the path, as Xray
 	default:
 		return E.New("unsupported seq placement: " + options.SeqPlacement)
 	}
@@ -332,19 +334,19 @@ func checkV2RayXHTTPBaseOptions(mode string, options *V2RayXHTTPBaseOptions) err
 		switch options.UplinkDataPlacement {
 		case "cookie":
 			options.UplinkDataKey = "x_data"
-		case "header":
+		case PlacementAuto, "header": //H
 			options.UplinkDataKey = "X-Data"
 		}
 	}
-	if options.UplinkChunkSize == 0 {
+	if options.UplinkChunkSize.To == 0 { //H
 		switch options.UplinkDataPlacement {
 		case "cookie":
-			options.UplinkChunkSize = 3 * 1024 // 3KB
+			options.UplinkChunkSize = Xbadoption.Range{From: 2 * 1024, To: 3 * 1024} //H: as Xray
 		case "header":
-			options.UplinkChunkSize = 4 * 1024 // 4KB
+			options.UplinkChunkSize = Xbadoption.Range{From: 3000, To: 4000} //H: as Xray
 		}
-	} else if options.UplinkChunkSize < 64 {
-		options.UplinkChunkSize = 64
+	} else if options.UplinkChunkSize.From < 64 { //H
+		options.UplinkChunkSize = Xbadoption.Range{From: 64, To: max(64, options.UplinkChunkSize.To)} //H
 	}
 	// H: Xray's default when xmux is unset or empty: three HTTP connections that every proxy
 	// connection shares. It was max_concurrency 1, an HTTP connection (a TCP and TLS handshake)
@@ -465,7 +467,7 @@ func (c *V2RayXHTTPBaseOptions) GetNormalizedSeqPlacement() string {
 
 func (c *V2RayXHTTPBaseOptions) GetNormalizedUplinkDataPlacement() string {
 	if c.UplinkDataPlacement == "" {
-		return PlacementBody
+		return PlacementAuto //H
 	}
 	return c.UplinkDataPlacement
 }

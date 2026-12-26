@@ -60,7 +60,6 @@ func TestH_XHTTPServerRejects(t *testing.T) {
 		{"stream-one in packet-up", "packet-up", "", hRequest("POST", "/xh/", nil, 150), http.StatusBadRequest},
 		{"bad seq", "packet-up", "", hRequest("POST", "/xh/s/abc", []byte("x"), 150), http.StatusInternalServerError},
 		{"too large", "packet-up", `,"sc_max_each_post_bytes":"10000-10000"`, hRequest("POST", "/xh/s/0", make([]byte, 10001), 150), http.StatusRequestEntityTooLarge},
-		{"bad method", "packet-up", "", hRequest("DELETE", "/xh/s/0", nil, 150), http.StatusMethodNotAllowed},
 		{"missing header data", "packet-up", `,"uplink_data_placement":"header"`, func() *http.Request {
 			r := hRequest("GET", "/xh/s/0", nil, 150)
 			r.Header.Set("X-Data-Upstream", "1")

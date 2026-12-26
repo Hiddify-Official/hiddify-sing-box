@@ -19,6 +19,7 @@ type GunConn struct {
 	net.Conn
 	reader        *std_bufio.Reader
 	readRemaining uint64
+	hMessageLeft  uint64 //H: of the message, after the data of readRemaining: more data in Xray's multi mode
 }
 
 func newGunConn(conn net.Conn) *GunConn {
@@ -27,24 +28,25 @@ func newGunConn(conn net.Conn) *GunConn {
 
 func (c *GunConn) Read(b []byte) (n int, err error) {
 	for c.readRemaining == 0 {
-		header, err := c.reader.Peek(5)
+		if c.hMessageLeft == 0 { //H
+			header, err := c.reader.Peek(5)
+			if err != nil {
+				return 0, err
+			}
+			c.hMessageLeft = uint64(binary.BigEndian.Uint32(header[1:])) //H
+			c.reader.Discard(5)                                          //H
+			continue                                                     //H
+		} //H
+		header, err := c.reader.Peek(int(min(c.hMessageLeft, 1+binary.MaxVarintLen64))) //H
 		if err != nil {
 			return 0, err
 		}
-		length := binary.BigEndian.Uint32(header[1:])
-		if length == 0 {
-			c.reader.Discard(5)
-			continue
-		}
-		header, err = c.reader.Peek(5 + int(min(length, 1+binary.MaxVarintLen64)))
-		if err != nil {
-			return 0, err
-		}
-		size, n := binary.Uvarint(header[6:])
-		if n <= 0 {
+		size, n := binary.Uvarint(header[1:])            //H
+		if n <= 0 || size > c.hMessageLeft-uint64(1+n) { //H
 			return 0, E.New("invalid gRPC message length")
 		}
-		c.reader.Discard(6 + n)
+		c.reader.Discard(1 + n)              //H
+		c.hMessageLeft -= uint64(1+n) + size //H
 		c.readRemaining = size
 	}
 	if uint64(len(b)) > c.readRemaining {

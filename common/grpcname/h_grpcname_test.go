@@ -30,3 +30,19 @@ func TestH_Names(t *testing.T) {
 		require.Equal(t, test.path, Path(test.name), test.name)
 	}
 }
+
+// Expected values follow getTunMultiStreamName of the same file for a server.
+func TestH_MultiStream(t *testing.T) {
+	for _, test := range [][3]string{
+		{"", "TunMulti", "//TunMulti"},
+		{"TunService", "TunMulti", "/TunService/TunMulti"},
+		{"a b", "TunMulti", "/a b/TunMulti"},
+		{"/my/path/Tun|TunMulti", "TunMulti", "/my/path/TunMulti"},
+		{"/my/sample/path1|path 2", "path%202", "/my/sample/path 2"},
+		{"/my/path/Tun", "", ""},
+		{"/my/path/Tun|Tun", "", ""},
+	} {
+		require.Equal(t, test[1], MultiStream(test[0]), test[0])
+		require.Equal(t, test[2], UnescapedMultiPath(test[0]), test[0])
+	}
+}

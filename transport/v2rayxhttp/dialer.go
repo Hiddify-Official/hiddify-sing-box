@@ -31,14 +31,12 @@ type DialerClient interface {
 
 // implements xhttp.DialerClient in terms of direct network connections
 type DefaultDialerClient struct {
-	options     *option.V2RayXHTTPBaseOptions
-	client      *http.Client
-	closed      atomic.Bool //H: set by stream goroutines, read by IsClosed
-	httpVersion string
-	// pool of net.Conn, created using dialUploadConn
-	uploadRawPool  *sync.Pool
+	options        *option.V2RayXHTTPBaseOptions
+	client         *http.Client
+	closed         atomic.Bool //H: set by stream goroutines, read by IsClosed
+	httpVersion    string
 	dialUploadConn func(ctxInner context.Context) (net.Conn, error)
-	hClientState   //H: see h_client_close.go
+	hClientState   //H: see h_client_close.go, h_upload_conn.go
 }
 
 func (c *DefaultDialerClient) IsClosed() bool {
@@ -57,6 +55,7 @@ func (c *DefaultDialerClient) OpenStream(ctx context.Context, url string, sessio
 		GotConn: func(connInfo httptrace.GotConnInfo) {
 			connAddrs.CompareAndSwap(nil, &[2]net.Addr{connInfo.Conn.RemoteAddr(), connInfo.Conn.LocalAddr()})
 			gotConn.Close()
+			c.silence.request(connInfo) //H
 		},
 	})
 	method := "GET" // stream-down
@@ -137,6 +136,9 @@ func (c *DefaultDialerClient) OpenStream(ctx context.Context, url string, sessio
 func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessionId string, seqStr string, body io.Reader, contentLength int64) error {
 	var encodedData string
 	dataPlacement := c.options.GetNormalizedUplinkDataPlacement()
+	if dataPlacement == option.PlacementAuto { //H
+		dataPlacement = option.PlacementBody //H
+	} //H
 	if dataPlacement != option.PlacementBody {
 		data, err := io.ReadAll(body)
 		if err != nil {
@@ -155,30 +157,22 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessio
 	req.Header = c.options.GetRequestHeader()
 	if dataPlacement != option.PlacementBody {
 		key := c.options.UplinkDataKey
-		chunkSize := int(c.options.UplinkChunkSize)
+		var chunks []string                    //H
+		for rest := encodedData; rest != ""; { //H: of changing sizes, as Xray's
+			size := min(int(max(c.options.UplinkChunkSize.Rand(), 64)), len(rest)) //H
+			chunks, rest = append(chunks, rest[:size]), rest[size:]                //H
+		} //H
 		switch dataPlacement {
 		case option.PlacementHeader:
-			for i := 0; i < len(encodedData); i += chunkSize {
-				end := i + chunkSize
-				if end > len(encodedData) {
-					end = len(encodedData)
-				}
-				chunk := encodedData[i:end]
-				headerKey := fmt.Sprintf("%s-%d", key, i/chunkSize)
-				req.Header.Set(headerKey, chunk)
+			for i, chunk := range chunks { //H
+				req.Header.Set(fmt.Sprintf("%s-%d", key, i), chunk) //H
 			}
 
 			req.Header.Set(key+"-Length", fmt.Sprintf("%d", len(encodedData)))
 			req.Header.Set(key+"-Upstream", "1")
 		case option.PlacementCookie:
-			for i := 0; i < len(encodedData); i += chunkSize {
-				end := i + chunkSize
-				if end > len(encodedData) {
-					end = len(encodedData)
-				}
-				chunk := encodedData[i:end]
-				cookieName := fmt.Sprintf("%s_%d", key, i/chunkSize)
-				req.AddCookie(&http.Cookie{Name: cookieName, Value: chunk})
+			for i, chunk := range chunks { //H
+				req.AddCookie(&http.Cookie{Name: fmt.Sprintf("%s_%d", key, i), Value: chunk}) //H
 			}
 
 			req.AddCookie(&http.Cookie{Name: key + "_upstream", Value: "1"})
@@ -205,6 +199,7 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessio
 	ApplyXPaddingToRequest(req, config)
 	ApplyMetaToRequest(c.options, req, sessionId, seqStr)
 	if c.httpVersion != "1.1" {
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: c.silence.request})) //H
 		resp, err := c.client.Do(req)
 		if err != nil {
 			c.closed.Store(true) //H
@@ -225,52 +220,7 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessio
 		if err := req.WithContext(context.Background()).Write(requestBuff); err != nil { //H: a header the config got wrong was a panic
 			return err //H
 		} //H
-		var uploadConn any
-		var h1UploadConn *H1Conn
-		for {
-			uploadConn = c.hTakeWarm(ctx) //H: the connection dialled ahead, if there is one
-			if uploadConn == nil {        //H
-				uploadConn = c.uploadRawPool.Get()
-			} //H
-			newConnection := uploadConn == nil
-			if newConnection {
-				newConn, err := c.dialUploadConn(context.WithoutCancel(ctx))
-				if err != nil {
-					return err
-				}
-				h1UploadConn = NewH1Conn(newConn)
-				uploadConn = h1UploadConn
-			} else {
-				h1UploadConn = uploadConn.(*H1Conn)
-
-				// TODO: Replace 0 here with a config value later
-				// Or add some other condition for optimization purposes
-				if h1UploadConn.UnreadedResponsesCount > 0 {
-					resp, err := http.ReadResponse(h1UploadConn.RespBufReader, req)
-					if err != nil {
-						c.closed.Store(true) //H
-						return fmt.Errorf("error while reading response: %s", err.Error())
-					}
-					io.Copy(io.Discard, resp.Body)
-					defer resp.Body.Close()
-					if resp.StatusCode != 200 {
-						return fmt.Errorf("got non-200 error response code: %d", resp.StatusCode)
-					}
-				}
-			}
-			hGotConn(ctx) //H
-			_, err := h1UploadConn.Write(requestBuff.Bytes())
-			// if the write failed, we try another connection from
-			// the pool, until the write on a new connection fails.
-			// failed writes to a pooled connection are normal when
-			// the connection has been closed in the meantime.
-			if err == nil {
-				break
-			} else if newConnection {
-				return err
-			}
-		}
-		c.uploadRawPool.Put(uploadConn)
+		return c.hPostHTTP1(ctx, requestBuff.Bytes()) //H: h_upload_conn.go
 	}
 	return nil
 }

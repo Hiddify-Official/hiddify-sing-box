@@ -33,14 +33,16 @@ type Server struct {
 	handler    adapter.V2RayServerTransportHandler
 	httpServer *http.Server
 	path       string
+	hMultiPath string //H: of Xray's multi mode, "" for none
 }
 
 func NewServer(ctx context.Context, logger logger.ContextLogger, options option.V2RayGRPCOptions, tlsConfig tls.ServerConfig, handler adapter.V2RayServerTransportHandler) (*Server, error) {
 	server := &Server{
-		tlsConfig: tlsConfig,
-		logger:    logger,
-		handler:   handler,
-		path:      grpcname.UnescapedPath(options.ServiceName), //H: Xray's custom paths; compared with the decoded request path
+		tlsConfig:  tlsConfig,
+		logger:     logger,
+		handler:    handler,
+		path:       grpcname.UnescapedPath(options.ServiceName),      //H: Xray's custom paths; compared with the decoded request path
+		hMultiPath: grpcname.UnescapedMultiPath(options.ServiceName), //H
 	}
 	server.httpServer = &http.Server{
 		HTTP2:       h2window.ServerConfig(nil), //H
@@ -58,7 +60,7 @@ func NewServer(ctx context.Context, logger logger.ContextLogger, options option.
 }
 
 func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
-	if request.URL.Path != s.path {
+	if request.URL.Path != s.path && (s.hMultiPath == "" || request.URL.Path != s.hMultiPath) { //H
 		s.invalidRequest(writer, request, http.StatusNotFound, E.New("bad path: ", request.URL.Path))
 		return
 	}

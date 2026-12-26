@@ -19,9 +19,11 @@ type hClientState struct {
 	// hClosed is set by Close. It is not closed, which the stream goroutines also set when a
 	// request fails, to mean only that the client is not to be used again: on a client several
 	// connections share, a failed request then closed every connection dialled after it.
-	hClosed atomic.Bool
-	conns   map[*hConn]struct{}   // the TCP connections it dialled and has not closed
-	warm    atomic.Pointer[hWarm] // an upload connection being dialled ahead
+	hClosed  atomic.Bool
+	conns    map[*hConn]struct{}   // the TCP connections it dialled and has not closed
+	warm     atomic.Pointer[hWarm] // an upload connection being dialled ahead
+	hUploads hUploadConns          // the upload connections over HTTP/1.1
+	silence  hSilence              // of the connection over HTTP/2 or HTTP/3
 }
 
 // hConn is a connection a client dialled; the client forgets it when it is closed.
@@ -29,6 +31,14 @@ type hConn struct {
 	net.Conn
 	owner *DefaultDialerClient
 	once  sync.Once
+}
+
+func (c *hConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if n > 0 {
+		c.owner.silence.received()
+	}
+	return n, err
 }
 
 func (c *hConn) Close() error {
@@ -87,7 +97,7 @@ func (c *DefaultDialerClient) Close() error {
 // is the connection until the first upload takes it.
 type hWarm struct {
 	done chan struct{}
-	conn atomic.Pointer[H1Conn]
+	conn atomic.Pointer[hUploadConn]
 }
 
 // hWarmUpload dials the connection of the first upload while the download's is being dialled.
@@ -101,8 +111,8 @@ func hWarmUpload(ctx context.Context, client DialerClient) {
 	if !isDefault || c.httpVersion != "1.1" {
 		return
 	}
-	if pooled := c.uploadRawPool.Get(); pooled != nil {
-		c.uploadRawPool.Put(pooled) // one waits there already
+	if pooled := c.hUploads.take(); pooled != nil {
+		c.hUploads.put(pooled) // one waits there already
 		return
 	}
 	warm := &hWarm{done: make(chan struct{})}
@@ -117,14 +127,14 @@ func hWarmUpload(ctx context.Context, client DialerClient) {
 			c.warm.CompareAndSwap(warm, nil)
 			return // the upload dials for itself, and reports the error
 		}
-		warm.conn.Store(NewH1Conn(conn))
+		warm.conn.Store(hNewUploadConn(conn))
 	}()
 }
 
 // hTakeWarm returns the upload connection that was dialled ahead, waiting for it when it is
 // still on its way, or nil when there is none. It is handed over here and not through the pool,
 // which may drop what is put into it.
-func (c *DefaultDialerClient) hTakeWarm(ctx context.Context) any {
+func (c *DefaultDialerClient) hTakeWarm(ctx context.Context) *hUploadConn {
 	warm := c.warm.Load()
 	if warm == nil {
 		return nil
@@ -135,10 +145,7 @@ func (c *DefaultDialerClient) hTakeWarm(ctx context.Context) any {
 		return nil
 	}
 	c.warm.CompareAndSwap(warm, nil)
-	if conn := warm.conn.Swap(nil); conn != nil {
-		return conn
-	}
-	return nil
+	return warm.conn.Swap(nil)
 }
 
 // hWrapH3 makes the errors with which an HTTP/3 stream ends when it is closed known as such
