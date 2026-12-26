@@ -21,8 +21,8 @@ take. Use it when nothing else gets through, not as your everyday connection.
 The filter sees only DNS queries to a resolver, for names under your domain. The resolver
 forwards them to your server, because your server is the authority for that domain. The data in
 the queries is encrypted with the Noise protocol, so the resolver and the filter cannot read
-it. Queries to a resolver can also go over DNS over HTTPS (DoH) or DNS over TLS (DoT), with a
-browser TLS fingerprint (`utls`).
+it. Queries to a resolver can also go over DNS over HTTPS (DoH), DNS over TLS (DoT), with a
+browser TLS fingerprint (`utls`), or over TCP.
 
 It does not help when DNS to every outside resolver is blocked or rewritten, or when the
 resolvers you can reach drop long or unusual queries.
@@ -30,19 +30,21 @@ resolvers you can reach drop long or unusual queries.
 ## How it works
 
 - **Finding resolvers.** After start, the outbound checks each resolver in `resolvers`, up to
-  100 at a time. A check sends a normal DNS query (`pretest-domain`, `pretest-record-type`),
-  then opens a real tunnel through that resolver within 5 seconds. Each resolver that passes
-  joins the pool, and checking stops adding once more than 10 are in use. The outbound is ready
+  100 at a time: it opens a real tunnel through that resolver. The resolvers of the built-in list
+  are first asked a normal name (`pretest-domain`, `pretest-record-type`), which leaves the many
+  dead ones out. Each resolver that passes joins the pool, until 10 work; when some go down the
+  next ones are checked, and on a new network the failed ones again. The outbound is ready
   as soon as the first resolver passes; a connection made before that waits up to 30 seconds for
   it. When no resolver passes, the outbound is failed, its connections fail at once saying so,
-  and the resolvers are checked again every minute.
+  and the resolvers are checked again after 5 seconds and then at longer waits.
 - **History.** Each resolver gets a score from -10 to 10, saved in the cache file. Within the
   built-in list and within your own entries, resolvers with a better score are checked first.
-- **Tunnel.** By default one tunnel spreads its queries over every resolver in the pool. With
-  `single-resolver`, each resolver gets its own tunnel, and each connection uses one picked at
-  random. A tunnel that fails, the shared one included, is closed and rebuilt. With `smart_pool`, queries go to a local
-  resolver pool that spreads them over the working resolvers, slows down for a resolver that
-  rate-limits, and skips one that stops answering (see [Smart resolver pool](../dns/smart-dns-pool.en.md)).
+- **Tunnel.** One tunnel sends its queries to a local resolver pool, which spreads them over the
+  working resolvers, waits past the empty answers some filters inject, slows down for a resolver
+  that rate-limits, and skips one that stops answering (see
+  [Smart resolver pool](../dns/smart-dns-pool.en.md)). With `single-resolver` and plain UDP
+  resolvers, each resolver gets its own tunnel, and each connection uses one picked at random. A
+  tunnel that fails is closed and rebuilt.
 - **Inside the tunnel.** The data runs over KCP for reliability, Noise for encryption, and smux
   so that many connections share one tunnel.
 - **Destination.** The outbound does not choose where a connection goes. Every connection
@@ -84,13 +86,13 @@ connection goes.
 |---|---|---|---|
 | `domain` | string | required | The tunnel domain your DNSTT server is the authority for. |
 | `pubkey` | string | required | The server's Noise public key, in hex. |
-| `resolvers` | list of strings | required | Resolvers to use. `"1.1.1.1:53"` is plain DNS over UDP, `"https://..."` is DoH, `"dot://host:853"` is DoT. `"auto"` (or an empty string) adds the built-in list of about 58,000 public resolvers. At least one is needed. |
-| `pretest-domain` | string | `"www.google.com"` | Name queried to check that a resolver answers. |
+| `resolvers` | list of strings | required | Resolvers to use. `"1.1.1.1"` or `"1.1.1.1:53"` is plain DNS over UDP, `"tcp://1.1.1.1"` DNS over TCP, `"https://..."` is DoH, `"dot://host:853"` is DoT. `"auto"` (or an empty string) adds the built-in list of about 58,000 public resolvers. At least one is needed. |
+| `pretest-domain` | string | `"www.google.com"` for `auto` | Name queried before the tunnel test. Unset, only the resolvers of `auto` are asked it. |
 | `pretest-record-type` | string | `"a"` | Record type of that query: `a`, `aaaa`, `cname`, `mx`, `ns`, `ptr`, `soa`, `srv` or `txt`. |
 | `record-type` | string | `"txt"` | Record type of the answers that carry data back from the server: `txt`, `cname`, `a`, `aaaa`, `mx`, `ns` or `srv`. It must match the server. Another value uses TXT. Each record type keeps its own saved resolver history. |
 | `utls` | string | `""` | TLS fingerprint for DoH and DoT, for example `"Chrome"`, `"Firefox"`, `"iOS"` or `"random"`. Empty uses Go's own TLS. |
 | `single-resolver` | bool | `false` | One tunnel per resolver instead of one tunnel over all of them. |
-| `smart_pool` | bool or object | `false`; on by itself with several resolvers | Send queries through the outbound's own resolver pool, as described above: `true`, or an object with `load_balance`, `deadline`, `per_attempt`, `probe_interval`, `down_after` and `duplicate` (see [Smart resolver pool](../dns/smart-dns-pool.en.md)). A tunnel runs over one resolver, so with more than one the pool is on whatever this says. |
+| `smart_pool` | bool or object | `true` | Send queries through the outbound's own resolver pool, as described above: `false` turns it off for plain UDP resolvers; an object has `load_balance`, `deadline`, `per_attempt`, `probe_interval`, `down_after` and `duplicate` (see [Smart resolver pool](../dns/smart-dns-pool.en.md)). Off by itself with `single-resolver`; always on with DoH, DoT and TCP resolvers. |
 | `dnstt-compat` | bool | `false` | Use the original DNSTT wire format, for an original DNSTT server. |
 | `clientid-size` | int | `2` | Client ID size in bytes. Ignored with `dnstt-compat`, which uses 8. Must match the server. |
 | `max-qname-len` | int | `101` (`253` with `dnstt-compat`) | Longest query name to send. |

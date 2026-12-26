@@ -28,7 +28,10 @@ func RegisterOutbound(registry *outbound.Registry) {
 	outbound.Register[option.DnsttOptions](registry, C.TypeDNSTT, NewOutbound)
 }
 
-var _ adapter.Outbound = (*Outbound)(nil)
+var (
+	_ adapter.Outbound                = (*Outbound)(nil)
+	_ adapter.InterfaceUpdateListener = (*Outbound)(nil)
+)
 
 type Outbound struct {
 	outbound.Adapter
@@ -61,6 +64,10 @@ func (c *Outbound) PreStart() error {
 }
 
 func (h *Outbound) PostStart() error {
+	if h.pool != nil {
+		go h.fillPool()
+		return nil
+	}
 	go h.testResolvers()
 	return nil
 }
@@ -116,13 +123,6 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if _, err := newTunnelServer(options); err != nil {
 		return nil, err
 	}
-	if options.PreTestRecordType == "" {
-		options.PreTestRecordType = "a"
-	}
-	if options.PreTestDomain == "" {
-		options.PreTestDomain = "www.google.com"
-	}
-
 	ctx, cancel := context.WithCancel(ctx)
 	out := &Outbound{
 		Adapter: outbound.NewAdapterWithDialerOptions(C.TypeDNSTT, tag, []string{N.NetworkTCP}, options.DialerOptions),
@@ -145,12 +145,12 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		return tunnel, nil
 	}
 
-	if options.SmartPool.IsEnabled() {
+	if usePool(options, resolvers) {
+		poolOptions := poolOptions(options)
 		dial, err := dnspool.DialFunc(ctx, options.DialerOptions)
 		if err != nil {
 			return nil, err
 		}
-		poolOptions := dnspool.PoolOptionsFrom(options.SmartPool)
 		// DNSTT's KCP times its retransmissions by the round trip and loses more from a query
 		// held for capacity than from one failed at once: measured on one resolver limited to 30
 		// queries a second, 82 kbps held against 173 failing fast
@@ -161,7 +161,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 			return nil, err
 		}
 		out.pool = pool
-		out.resolvers = []dnstt.Resolver{{ResolverType: dnstt.ResolverTypeUDP, ResolverAddr: pool.Addr()}}
+		out.resolvers = []dnstt.Resolver{poolResolver(options, pool.Addr())}
 		out.tunnels = []*tunnelSlot{nil}
 		logger.InfoContext(ctx, "dnstt smart_pool listening on ", pool.Addr())
 	}
@@ -193,6 +193,11 @@ func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 	return nil, E.New("UoT is not enabled for this outbound")
 }
 
+// InterfaceUpdated has the pool test the resolvers that failed again, on the new network.
+func (h *Outbound) InterfaceUpdated(ctx context.Context) {
+	h.pool.NetworkChanged()
+}
+
 func (c *Outbound) isReady() bool {
 	state, _ := c.ready.get()
 	return state == stateReady
@@ -220,9 +225,7 @@ func (c *Outbound) StatusError() error {
 func (w *Outbound) DisplayType() string {
 	str := C.ProxyDisplayName(w.Type()) // the status is shown on its own
 	if w.isReady() {
-		w.mu.Lock()
-		str += fmt.Sprint(" · ", len(w.resolvers), " resolvers")
-		w.mu.Unlock()
+		str += fmt.Sprint(" · ", w.resolversInUse(), " resolvers")
 	}
 	return str
 }

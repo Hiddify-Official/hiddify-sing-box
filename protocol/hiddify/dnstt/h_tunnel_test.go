@@ -11,6 +11,7 @@ import (
 
 	dnstt "github.com/net2share/vaydns/client"
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/common/json/badoption"
 	"github.com/stretchr/testify/require"
 )
@@ -41,7 +42,9 @@ func (t *hTunnel) Close() error {
 // hTunnelOutbound is a ready outbound whose tunnels are hTunnels, sent to made as they are made;
 // each is only finished once wait lets it (nil: at once).
 func hTunnelOutbound(t *testing.T, wait chan struct{}) (*Outbound, chan *hTunnel, chan struct{}) {
-	out := newTestOutbound(t, validOptions())
+	options := validOptions()
+	options.SmartPool = &option.SmartPoolOptions{} // the tunnels alone
+	out := newTestOutbound(t, options)
 	made, started := make(chan *hTunnel, 16), make(chan struct{}, 16)
 	out.newTunnel = func(resolvers []dnstt.Resolver) (dnsTunnel, error) {
 		started <- struct{}{}

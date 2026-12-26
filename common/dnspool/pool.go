@@ -8,6 +8,7 @@ import (
 	"time"
 
 	multidns "github.com/hiddify/hmrd_multi_resolver_dns"
+	utls "github.com/refraction-networking/utls"
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
@@ -24,6 +25,8 @@ type PoolOptions struct {
 	PerAttempt    time.Duration
 	ProbeInterval time.Duration
 	DownAfter     int
+	// UTLS is the ClientHello of DoT and DoH connections; nil is Go's own TLS.
+	UTLS *utls.ClientHelloID
 	// Duplicate is how many times each query may be sent, copies included
 	// (multidns.Options.Duplicate): as many as bring data, and every answer reaches the tunnel.
 	Duplicate int
@@ -101,6 +104,7 @@ type Pool struct {
 	manager *multidns.Manager
 	addr    string
 	dial    multidns.DialFunc
+	utls    *utls.ClientHelloID
 
 	networkChanged chan struct{} // see NetworkChanged
 }
@@ -112,7 +116,7 @@ func StartPool(logger log.ContextLogger, tag string, options PoolOptions, dial m
 	if err != nil {
 		return nil, E.Cause(err, "start resolver pool")
 	}
-	return &Pool{manager: manager, addr: addr, dial: dial, networkChanged: make(chan struct{}, 1)}, nil
+	return &Pool{manager: manager, addr: addr, dial: dial, utls: options.UTLS, networkChanged: make(chan struct{}, 1)}, nil
 }
 
 // Addr is the local "127.0.0.1:port" the tunnel sends its queries to.
@@ -128,6 +132,7 @@ func (p *Pool) Add(resolver string) error {
 		return err
 	}
 	config.Dialer = p.dial
+	useUTLS(&config, p.utls)
 	_, err = p.manager.AddResolver(config)
 	return err
 }

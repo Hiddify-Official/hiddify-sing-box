@@ -2,17 +2,16 @@ package dnstt
 
 import (
 	"fmt"
-	"strings"
 
+	multidns "github.com/hiddify/hmrd_multi_resolver_dns"
 	dnstt "github.com/net2share/vaydns/client"
 	"github.com/sagernet/sing-box/common/dnspool"
 	"github.com/sagernet/sing-box/option"
 )
 
 type ResolverS struct {
-	Resolver dnstt.Resolver
-	Auto     bool
-	Tier     int
+	Resolver  dnstt.Resolver // the VayDNS form; no type for one only the pool can use (tcp://)
+	Candidate dnspool.Candidate
 }
 
 // getConfigResolvers turns the resolver entries into VayDNS resolvers; "auto" is the built-in
@@ -25,20 +24,30 @@ func getConfigResolvers(options option.DnsttOptions) ([]ResolverS, error) {
 		if err != nil {
 			return nil, fmt.Errorf("invalid resolver address %s: %w", candidate.Address, err)
 		}
-		resolvers = append(resolvers, ResolverS{Resolver: resolver, Auto: candidate.Auto, Tier: candidate.Tier})
+		resolvers = append(resolvers, ResolverS{Resolver: resolver, Candidate: candidate})
 	}
 	return resolvers, nil
 }
 func getResolver(options option.DnsttOptions, s string) (dnstt.Resolver, error) {
-	var resolver dnstt.Resolver
-	var err error
-	if _, ok := strings.CutPrefix(s, "https://"); ok {
-		resolver, err = dnstt.NewResolver(dnstt.ResolverTypeDOH, s)
-	} else if dot, ok := strings.CutPrefix(s, "dot://"); ok {
-		resolver, err = dnstt.NewResolver(dnstt.ResolverTypeDOT, dot)
-	} else {
-		resolver, err = dnstt.NewResolver(dnstt.ResolverTypeUDP, s)
+	config, err := multidns.ParseResolverURL(s) // adds the port when there is none
+	if err != nil {
+		return dnstt.Resolver{}, err
 	}
+	if err = dnspool.ValidateResolver(s); err != nil {
+		return dnstt.Resolver{}, err
+	}
+	var resolverType dnstt.ResolverType
+	switch config.Protocol {
+	case multidns.ProtoDoH:
+		resolverType = dnstt.ResolverTypeDOH
+	case multidns.ProtoDoT:
+		resolverType = dnstt.ResolverTypeDOT
+	case multidns.ProtoUDP:
+		resolverType = dnstt.ResolverTypeUDP
+	default:
+		return dnstt.Resolver{}, nil
+	}
+	resolver, err := dnstt.NewResolver(resolverType, config.Address)
 	if err != nil {
 		return resolver, err
 	}
