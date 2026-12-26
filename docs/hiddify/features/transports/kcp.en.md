@@ -62,7 +62,8 @@ The fields and defaults are Xray 26's `kcpSettings`. Tested in both directions a
 26.10.21 and 26.3.27, plain and with the `aes128gcm` and `wechat` masks. Xray 26.3 names these
 masks `mkcp-aes128gcm` and `header-wechat`; they are the same on the wire.
 
-Inbounds do not take finalmask, so a Hiddify mKCP server works only without masks.
+An mKCP inbound takes the same `finalmask` as its clients. Do not use the `salamander` mask with `packetSize` (Gecko) on mKCP: it numbers its
+packets with 8 bits, so after a loss it joins pieces of two packets, and mKCP has no checksum to notice (Xray to Xray as well).
 
 ## Sources and credits
 

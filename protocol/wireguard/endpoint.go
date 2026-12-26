@@ -143,6 +143,9 @@ func newEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	}
 	// H: let the kernel fragment WireGuard's UDP, as official WireGuard does; with DF a packet
 	// larger than the path MTU (a tunnel inside another tunnel) is dropped
+	if options.ListenPort != 0 && options.FinalMask != nil { //H
+		logger.Warn("with finalmask the endpoint does not listen on listen_port: it reaches its peers, and they do not reach it") //H
+	} //H
 	options.UDPFragmentDefault = true //H
 	outboundDialer, err := dialer.NewWithOptions(dialer.Options{
 		Context: ctx,

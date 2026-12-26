@@ -85,6 +85,10 @@ func (l *Listener) ListenTCP() (net.Listener, error) {
 	if l.listenOptions.ProxyProtocol || l.listenOptions.ProxyProtocolAcceptNoHeader { // H: restored
 		tcpListener = proxyproto.NewListener(tcpListener, l.listenOptions.ProxyProtocolAcceptNoHeader)
 	}
+	tcpListener, err = l.hMaskTCP(tcpListener) //H
+	if err != nil {                            //H
+		return nil, err //H
+	} //H
 	tcpListener, err = l.hMendTCP(tcpListener) //H
 	if err != nil {                            //H
 		return nil, err //H

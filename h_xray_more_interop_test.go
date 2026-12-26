@@ -1,9 +1,11 @@
 package box_test
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -103,7 +105,7 @@ func hXrayBothWays(t *testing.T, binary string, echoAddress string, protocol str
 }
 
 func hXrayClientToBox(t *testing.T, binary string, echoAddress string, protocol string, xraySettings string, singBoxUser string, stream string, singBoxMore string) {
-	serverPort := hFreeTCPPort(t)
+	serverPort := hFreePort(t)
 	hStartInteropBox(t, `{
 		"log": {"disabled": true},
 		"inbounds": [{"type": "`+protocol+`", "listen": "127.0.0.1", "listen_port": `+strconv.Itoa(serverPort)+`,
@@ -118,4 +120,37 @@ func hXrayClientToBox(t *testing.T, binary string, echoAddress string, protocol 
 			"streamSettings": {`+stream+`}}]
 	}`, socksPort)
 	hEchoThroughSOCKS(t, socksPort, echoAddress)
+}
+
+// Xray clients with masks, to inbounds with the same ones: over TCP, and over mKCP.
+func TestH_XrayMaskedClients(t *testing.T) {
+	echoAddress := hStartEcho(t)
+	for _, binary := range hXrayBinaries(t) {
+		version := hXrayVersion(t, binary)
+		if strings.HasPrefix(version, "26.3.") {
+			continue // other names for most masks
+		}
+		for _, masks := range hServerMasks {
+			t.Run(version+"/"+masks.name, func(t *testing.T) {
+				stream, transport := `"network": "raw"`, ""
+				if !masks.tcp {
+					stream, transport = `"network": "kcp"`, `, "transport": {"type": "mkcp"}`
+				}
+				hXrayClientToBox(t, binary, echoAddress, "vless", `"id": "`+hInteropUUID+`", "encryption": "none"`, `"uuid": "`+hInteropUUID+`"`,
+					stream+`, "finalmask": `+masks.config, transport+`, "finalmask": `+masks.config)
+			})
+		}
+	}
+}
+
+// hFreePort is free for TCP and UDP.
+func hFreePort(t *testing.T) int {
+	t.Helper()
+	for {
+		port := hFreeTCPPort(t)
+		if conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port}); err == nil {
+			conn.Close()
+			return port
+		}
+	}
 }

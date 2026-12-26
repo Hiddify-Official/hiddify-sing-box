@@ -98,7 +98,7 @@ type ListenOptions struct {
 	ProxyProtocol bool `json:"proxy_protocol,omitempty"`
 	// H: restored; like proxy_protocol, also accepting connections without the header
 	ProxyProtocolAcceptNoHeader bool `json:"proxy_protocol_accept_no_header,omitempty"`
-	// H: the udp masks are applied to the UDP socket of the protocol, as an Xray server does
+	// H: the masks on the UDP socket and the TCP connections of the inbound, as on an Xray server
 	FinalMask *FinalMaskOptions `json:"finalmask,omitempty"`
 	// H: as the outbound's, with the same password
 	Mend *MendOptions `json:"mend,omitempty"`

@@ -2,6 +2,7 @@ package listener
 
 import (
 	"net"
+	"strings"
 
 	"github.com/sagernet/sing-box/hiddify/finalmask"
 	E "github.com/sagernet/sing/common/exceptions"
@@ -24,4 +25,40 @@ func (l *Listener) hMask(conn net.PacketConn) (net.PacketConn, error) {
 	}
 	l.hPackets = masked
 	return l.hMendUDP(masked)
+}
+
+// hMaskTCP puts the tcp masks of the inbound on the connections it accepts.
+func (l *Listener) hMaskTCP(listener net.Listener) (net.Listener, error) {
+	if l.listenOptions.FinalMask.IsEmpty() {
+		return listener, nil
+	}
+	for i, mask := range l.listenOptions.FinalMask.TCP {
+		if strings.EqualFold(mask.Type, "proxy-protocol") {
+			listener.Close()
+			return nil, E.New("finalmask.tcp[", i, "] proxy-protocol: an inbound reads the header with proxy_protocol instead")
+		}
+	}
+	masks, err := finalmask.Build(l.listenOptions.FinalMask)
+	if err != nil {
+		listener.Close()
+		return nil, E.Cause(err, "finalmask")
+	}
+	if !masks.HasTCP() {
+		return listener, nil
+	}
+	return &hMaskedListener{listener, masks}, nil
+}
+
+type hMaskedListener struct {
+	net.Listener
+	masks *finalmask.Masks
+}
+
+// Accept does not wait for the client: the masks read what they need with the first Read.
+func (l *hMaskedListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return l.masks.WrapConnServer(conn)
 }
