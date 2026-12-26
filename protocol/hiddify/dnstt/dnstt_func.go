@@ -16,40 +16,21 @@ import (
 func (c *Outbound) addResolver(resolver dnstt.Resolver) {
 	var unused *sharedTunnel
 	c.mu.Lock()
-	if c.pool != nil {
-		// Smart pool mode: register the resolver as a pool upstream.
-		// c.resolvers stays at the single virtual resolver set up in
-		// NewOutbound, so the existing tunnel keeps running — the pool
-		// rotates upstreams behind it. No need to invalidate
-		// the tunnel here (unlike the legacy path, which has to
-		// rebuild the tunnel when its resolver list changes).
-		_ = c.pool.Add(resolverURL(resolver))
-	} else {
-		// for i := 0; i < c.options.TunnelPerResolver; i++ {
-		c.resolvers = append(c.resolvers, resolver)
-		c.tunnels = append(c.tunnels, nil)
-		// }
-		unused = c.renewLocked(&c.shared)
-	}
+	// for i := 0; i < c.options.TunnelPerResolver; i++ {
+	c.resolvers = append(c.resolvers, resolver)
+	c.tunnels = append(c.tunnels, nil)
+	// }
+	unused = c.renewLocked(&c.shared)
 	c.mu.Unlock()
 	if unused != nil {
 		unused.close()
 	}
-	if c.ready.set(stateReady) {
-		c.logger.InfoContext(c.ctx, "initial resolver ", resolver.ResolverAddr)
-		monitoring.Get(c.ctx).TestNow(c.Tag())
-	}
+	c.setReady()
 }
 
-// resolverURL renders a dnstt.Resolver as the URL form the pool parses.
-// UDP resolvers are bare host:port (multidns defaults to UDP/53); DoT gets
-// the "dot://" prefix; DoH is already a full https:// URL.
-func resolverURL(r dnstt.Resolver) string {
-	switch r.ResolverType {
-	case dnstt.ResolverTypeDOT:
-		return "dot://" + r.ResolverAddr
-	default:
-		return r.ResolverAddr
+func (c *Outbound) setReady() {
+	if c.ready.set(stateReady) {
+		monitoring.Get(c.ctx).TestNow(c.Tag())
 	}
 }
 

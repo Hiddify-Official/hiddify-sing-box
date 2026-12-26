@@ -21,6 +21,9 @@ type (
 
 // finalMask makes Xray's FinalMask, whose sockets are opened with dial and listen.
 func (m *Masks) finalMask(dial DialFunc, listen ListenPacketFunc) internet.FinalMask {
+	if m.asksResolvers() {
+		dial, listen = rotatePorts(dial, listen)
+	}
 	return internet.NewFinalMask(m.tcp, m.udp, dialerSockopt(dial, listen))
 }
 

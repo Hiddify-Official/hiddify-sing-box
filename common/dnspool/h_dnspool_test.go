@@ -215,7 +215,7 @@ func TestH_DnspoolPool(t *testing.T) {
 	t.Parallel()
 	upstream := startLocalDNS(t)
 	logger := log.NewNOPFactory().Logger()
-	dial, err := DialFunc(context.Background(), option.DialerOptions{})
+	dial, err := DialFunc(context.Background(), option.DialerOptions{}, 0)
 	require.NoError(t, err)
 	pool, err := StartPool(logger, "test", PoolOptions{LoadBalance: "lowest_latency"}, dial)
 	require.NoError(t, err)

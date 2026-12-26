@@ -52,8 +52,6 @@ func TestH_MasterDNSNewOutbound(t *testing.T) {
 	require.Equal(t, defaultConnectTimeout, out.connectTimeout)
 	require.Nil(t, out.uotClient)
 	require.Nil(t, out.pool)
-	require.Equal(t, "www.google.com", out.options.PreTestDomain)
-	require.Equal(t, "a", out.options.PreTestRecordType)
 	require.Equal(t, 0, out.PoolResolvers())
 }
 

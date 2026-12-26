@@ -8,11 +8,14 @@ import (
 	"time"
 
 	multidns "github.com/hiddify/hmrd_multi_resolver_dns"
+	utls "github.com/refraction-networking/utls"
 	"github.com/sagernet/sing-box/common/dialer"
+	"github.com/sagernet/sing-box/common/portrotate"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
 )
 
 // PoolOptions tune a resolver pool, from an outbound's smart_pool block. Zero values take the
@@ -24,6 +27,8 @@ type PoolOptions struct {
 	PerAttempt    time.Duration
 	ProbeInterval time.Duration
 	DownAfter     int
+	// UTLS is the ClientHello of DoT and DoH connections; nil is Go's own TLS.
+	UTLS *utls.ClientHelloID
 	// Duplicate is how many times each query may be sent, copies included
 	// (multidns.Options.Duplicate): as many as bring data, and every answer reaches the tunnel.
 	Duplicate int
@@ -32,6 +37,10 @@ type PoolOptions struct {
 	// client times its own retransmissions by the round trip (DNSTT's KCP) a held query inflates
 	// the round trip and shrinks its window. The multidns release in use never holds one.
 	FailFast bool
+	// QueriesPerSocket is how many queries go to a resolver from one local port (portrotate.New).
+	QueriesPerSocket int
+	// MaxQPS is the most queries a second to one resolver (defaultMaxQPS; below 0 none).
+	MaxQPS int
 	// FixedAttemptTimeout keeps each try at PerAttempt instead of the adaptive timeout
 	// (multidns.Options.DisableAdaptiveTimeout: the mean latency plus four deviations, from
 	// 300 ms). A tunnel whose server holds an idle query before answering (Soar's held polls)
@@ -52,8 +61,16 @@ func PoolOptionsFrom(options *option.SmartPoolOptions) PoolOptions {
 		ProbeInterval: time.Duration(options.ProbeInterval),
 		DownAfter:     options.DownAfter,
 		Duplicate:     options.Duplicate,
+
+		QueriesPerSocket: options.QueriesPerSocket,
+		MaxQPS:           options.MaxQPS,
 	}
 }
+
+// defaultMaxQPS is the most queries a second one resolver gets. Google's public resolvers stop
+// answering a client's queries for the tunnel's domain, all of them for a quarter of an hour, when
+// it asks much more.
+const defaultMaxQPS = 500
 
 func managerOptions(logger log.ContextLogger, tag string, options PoolOptions) multidns.Options {
 	return multidns.Options{
@@ -65,8 +82,20 @@ func managerOptions(logger log.ContextLogger, tag string, options PoolOptions) m
 		PacingMaxWait:          pacingMaxWait(options.FailFast),
 		Duplicate:              options.Duplicate,
 		DisableAdaptiveTimeout: options.FixedAttemptTimeout,
+		MaxQPS:                 maxQPS(options.MaxQPS),
+		TunnelAnswers:          true, // every tunnel's server answers with a record
 		Logger:                 NewLoggerAdapter(logger, tag),
 	}
+}
+
+func maxQPS(option int) int {
+	switch {
+	case option < 0:
+		return 0
+	case option == 0:
+		return defaultMaxQPS
+	}
+	return option
 }
 
 // pacingMaxWait is multidns' wait for capacity: its default (none in the release in use), or none.
@@ -80,15 +109,22 @@ func pacingMaxWait(failFast bool) time.Duration {
 // DialFunc returns the dial function the pool's resolver sockets use: a
 // sing-box default dialer with the outbound's dialer options, so
 // bind_interface, routing_mark and the platform's socket protection apply
-// and, on a VPN, the queries do not loop back into the tunnel.
-func DialFunc(ctx context.Context, dialerOptions option.DialerOptions) (multidns.DialFunc, error) {
+// and, on a VPN, the queries do not loop back into the tunnel. The UDP ones move
+// to a new local port every queriesPerSocket queries (see portrotate).
+func DialFunc(ctx context.Context, dialerOptions option.DialerOptions, queriesPerSocket int) (multidns.DialFunc, error) {
 	dialerOptions.Detour = option.OutboundReference{}
 	d, err := dialer.NewDefault(ctx, dialerOptions)
 	if err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context, network, address string) (net.Conn, error) {
-		return d.DialContext(ctx, network, M.ParseSocksaddr(address))
+	return func(dialCtx context.Context, network, address string) (net.Conn, error) {
+		destination := M.ParseSocksaddr(address)
+		if N.NetworkName(network) != N.NetworkUDP {
+			return d.DialContext(dialCtx, network, destination)
+		}
+		return portrotate.NewConn(queriesPerSocket, func() (net.Conn, error) {
+			return d.DialContext(ctx, network, destination)
+		})
 	}, nil
 }
 
@@ -100,6 +136,7 @@ type Pool struct {
 	manager *multidns.Manager
 	addr    string
 	dial    multidns.DialFunc
+	utls    *utls.ClientHelloID
 
 	networkChanged chan struct{} // see NetworkChanged
 }
@@ -111,7 +148,7 @@ func StartPool(logger log.ContextLogger, tag string, options PoolOptions, dial m
 	if err != nil {
 		return nil, E.Cause(err, "start resolver pool")
 	}
-	return &Pool{manager: manager, addr: addr, dial: dial, networkChanged: make(chan struct{}, 1)}, nil
+	return &Pool{manager: manager, addr: addr, dial: dial, utls: options.UTLS, networkChanged: make(chan struct{}, 1)}, nil
 }
 
 // Addr is the local "127.0.0.1:port" the tunnel sends its queries to.
@@ -127,6 +164,7 @@ func (p *Pool) Add(resolver string) error {
 		return err
 	}
 	config.Dialer = p.dial
+	useUTLS(&config, p.utls)
 	_, err = p.manager.AddResolver(config)
 	return err
 }

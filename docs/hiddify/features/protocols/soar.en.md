@@ -43,7 +43,7 @@ It does not help when no resolver you can reach forwards queries for your zone.
   connection opens a new one.
 - **Resolvers written in the config.** They go through the outbound's own
   [smart resolver pool](../dns/smart-dns-pool.en.md), on unless `smart_pool` is `false`: each is
-  first sent a plain query (`pretest_domain`, `pretest_record_type`), and the ones that answer
+  first sent the tunnel's own handshake, and the ones that bring the server's signed answer back
   join the pool, up to 10 working, more when some go down. The client sees the pool as one
   resolver, on the loopback. Resolvers may then also be `tcp://`, DoT (`dot://host:853`) or DoH
   (`https://host/dns-query`). With `smart_pool: false`, each resolver is a path of the client's
@@ -92,7 +92,7 @@ TCP only. UDP is not carried.
 | `public_key` | string | required | The server's Ed25519 public key, as `soar-server pubkey` prints it (base64; base64url and hex are read too). |
 | `resolvers` | list of strings | `auto` | Resolvers: `"8.8.8.8"`, `"1.1.1.1:5353"`, or `"auto"` for Soar's discovery. With the smart pool also `tcp://`, `dot://host:853` and `https://host/dns-query`. |
 | `smart_pool` | bool or object | on | The smart pool for the resolvers written, as described above; `false` turns it off. The object takes the [pool's settings](../dns/smart-dns-pool.en.md), among them `discovery`, which also steers Soar's own discovery: `country`, `sample_ranges`, `want` (default 16 here), `concurrency` (16), `pace` (`20ms`). With the pool off, write `{"enabled": false, "discovery": {...}}`. |
-| `pretest_domain` | string | `"www.google.com"` | With the pool: the name queried to check a resolver. |
+| `pretest_domain` | string | | With the pool: a name to query as well, before the handshake; a resolver that has no answer for it is left out. |
 | `pretest_record_type` | string | `"a"` | With the pool: the record type of that query. |
 | `tcp` | string | `"auto"` | DNS over TCP: `auto` (for a resolver whose UDP never answers), `on`, `only` or `off`. The pool itself never gets a TCP path. |
 | `safe_qname` | int | `101` | Name length every resolver starts at. |

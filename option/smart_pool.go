@@ -30,6 +30,13 @@ type SmartPoolOptions struct {
 	// to resolvers without a rate limit. Every answer reaches the tunnel, whose server answers each
 	// copy with data of its own. Default 1; masterdns uses its packet_duplication, else 3.
 	Duplicate int `json:"duplicate,omitempty"`
+	// QueriesPerSocket is how many queries go to a resolver over UDP from one local port before the
+	// next port is used (default 10; -1: one port for all): networks that filter DNS by flow, as in
+	// Iran, silence a flow after 15 or more. Soar's own paths follow it too.
+	QueriesPerSocket int `json:"queries_per_socket,omitempty"`
+	// MaxQPS is the most queries a second to one resolver (default 500; -1: no limit). Google's
+	// public resolvers ignore a client that asks more for a quarter of an hour.
+	MaxQPS int `json:"max_qps,omitempty"`
 	// Discovery steers how the outbound finds working resolvers among its candidates; nil keeps
 	// every default.
 	Discovery *ResolverDiscoveryOptions `json:"discovery,omitempty"`

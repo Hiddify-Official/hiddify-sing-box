@@ -135,6 +135,81 @@ func Exchange(ctx context.Context, logger log.ContextLogger, resolver string, qu
 	return trans.Exchange(queryCtx, query)
 }
 
+// probeInterval is how long a tunnel probe waits for its answer before it is sent again.
+const probeInterval = time.Second
+
+// TunnelProbe sends query, one that only the tunnel's server can answer, through a resolver until
+// check accepts an answer, within ProbeTimeout. It goes the way the pool's queries do, so it waits
+// past the empty answers a filter injects, and a lost packet does not fail the resolver.
+func TunnelProbe(ctx context.Context, logger log.ContextLogger, resolver string, query []byte, check func(answer []byte) error, dialerOptions option.DialerOptions) error {
+	config, err := multidns.ParseResolverURL(resolver)
+	if err != nil {
+		return err
+	}
+	if config.Dialer, err = DialFunc(ctx, dialerOptions, 0); err != nil {
+		return err
+	}
+	options := managerOptions(logger, "probe", PoolOptions{PerAttempt: ProbeTimeout, Deadline: ProbeTimeout, FixedAttemptTimeout: true})
+	options.Logger = nil // it says of each resolver that it was added
+	manager := multidns.New(options)
+	defer manager.Close()
+	if _, err = manager.AddResolver(config); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, ProbeTimeout)
+	defer cancel()
+	answers := make(chan []byte, 8)
+	resend := time.NewTicker(probeInterval)
+	defer resend.Stop()
+	rejected := 0 // answers: a resolver that is only busy says SERVFAIL once
+	err = E.New("no answer from the tunnel's server through resolver ", resolver)
+	for {
+		if submitErr := manager.Submit(query, func(answer []byte) {
+			select {
+			case answers <- answer:
+			default:
+			}
+		}); submitErr != nil {
+			return submitErr
+		}
+	wait:
+		for {
+			select {
+			case answer := <-answers:
+				if checkErr := check(answer); checkErr == nil {
+					return nil
+				} else if err = checkErr; rejected == 2 {
+					return err
+				}
+				rejected++
+			case <-resend.C:
+				break wait
+			case <-ctx.Done():
+				return err
+			}
+		}
+	}
+}
+
+// DefaultPreTestDomain is the name PreTest asks for.
+const DefaultPreTestDomain = "www.google.com"
+
+// PreTest sends one ordinary query, for name and record or the defaults, to a resolver of the
+// built-in list: it is cheap, and leaves the many dead ones out before the tunnel's own test. That
+// test alone judges a resolver the config names, which may well answer nothing but the tunnel's
+// zone (the tunnel server itself, reached directly, refuses every other name), unless the config
+// also names what to ask it.
+func PreTest(ctx context.Context, logger log.ContextLogger, candidate Candidate, name string, record string, dialerOptions option.DialerOptions) error {
+	if name == "" {
+		if !candidate.Auto {
+			return nil
+		}
+		name = DefaultPreTestDomain
+	}
+	response, err := Probe(ctx, logger, candidate.Address, name, QueryType(record), dialerOptions)
+	return CheckAnswer(candidate.Address, response, err)
+}
+
 // CheckAnswer is the probe's verdict: an error when the answer is missing or empty.
 func CheckAnswer(resolver string, response *mDNS.Msg, err error) error {
 	if err != nil {

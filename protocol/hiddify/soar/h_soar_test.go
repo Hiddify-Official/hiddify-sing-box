@@ -83,7 +83,6 @@ func TestH_SoarNewOutbound(t *testing.T) {
 	require.Equal(t, 128, cfg.PathWindow(out.pool.Addr()))
 	require.Len(t, out.candidates, 2)
 	require.Equal(t, defaultConnectTimeout, out.connectTimeout)
-	require.Equal(t, "www.google.com", out.options.PreTestDomain)
 
 	// no resolvers, or "auto" alone: Soar's own discovery, no pool
 	for _, resolvers := range [][]string{nil, {"auto"}} {

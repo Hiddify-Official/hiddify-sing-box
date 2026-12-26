@@ -19,8 +19,6 @@ import (
 
 	mdns "masterdnsvpn-go/lib"
 
-	mDNS "github.com/miekg/dns"
-
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/outbound"
 	"github.com/sagernet/sing-box/common/dialer"
@@ -155,12 +153,6 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 			}
 		}
 	}
-	if options.PreTestDomain == "" {
-		options.PreTestDomain = "www.google.com"
-	}
-	if options.PreTestRecordType == "" {
-		options.PreTestRecordType = "a"
-	}
 	encryption, err := mdns.ParseEncryptionMethod(options.Encryption)
 	if err != nil {
 		return nil, E.Cause(err, "encryption")
@@ -206,11 +198,11 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 
 	resolvers := []string(options.Resolvers)
 	if options.SmartPool.IsEnabled() {
-		dial, err := dnspool.DialFunc(ctx, options.DialerOptions)
+		poolOptions := dnspool.PoolOptionsFrom(options.SmartPool)
+		dial, err := dnspool.DialFunc(ctx, options.DialerOptions, poolOptions.QueriesPerSocket)
 		if err != nil {
 			return nil, err
 		}
-		poolOptions := dnspool.PoolOptionsFrom(options.SmartPool)
 		if poolOptions.Duplicate == 0 {
 			// behind the pool the client sees one resolver and cannot send a packet over
 			// several: the pool does it, over resolvers without a rate limit
@@ -388,16 +380,14 @@ func (h *Outbound) PostStart() error {
 func (h *Outbound) fillPool(ctx context.Context) {
 	history := dnspool.LoadHistory(h.cache, poolHistoryKey)
 	history.Sort(h.candidates)
-	qtype := dnspool.QueryType(h.options.PreTestRecordType)
 	discovery := h.options.SmartPool.DiscoveryOptions()
 	h.pool.Fill(ctx, h.logger, dnspool.FillOptions{
 		Candidates: h.candidates,
-		Probe: func(ctx context.Context, address string) error {
-			response, err := dnspool.Probe(ctx, h.logger, address, h.options.PreTestDomain, qtype, h.options.DialerOptions)
-			if err := dnspool.CheckAnswer(address, response, err); err != nil {
+		Probe: func(ctx context.Context, candidate dnspool.Candidate) error {
+			if err := dnspool.PreTest(ctx, h.logger, candidate, h.options.PreTestDomain, h.options.PreTestRecordType, h.options.DialerOptions); err != nil {
 				return err
 			}
-			return h.probeTunnel(ctx, address)
+			return h.probeTunnel(ctx, candidate.Address)
 		},
 		Want:        orDefault(discovery.Want, poolMaxResolvers),
 		Concurrency: orDefault(discovery.Concurrency, poolProbeConcurrency),
@@ -420,19 +410,7 @@ func (h *Outbound) probeTunnel(ctx context.Context, address string) error {
 		return E.Cause(err, "tunnel probe")
 	}
 	for _, probe := range probes {
-		query := new(mDNS.Msg)
-		if err := query.Unpack(probe.Query); err != nil {
-			return E.Cause(err, "tunnel ", probe.Name, " probe")
-		}
-		response, err := dnspool.Exchange(ctx, h.logger, address, query, h.options.DialerOptions)
-		if err != nil {
-			return E.Cause(err, "tunnel ", probe.Name, " probe")
-		}
-		packed, err := response.Pack()
-		if err != nil {
-			return E.Cause(err, "tunnel ", probe.Name, " probe")
-		}
-		if err := probe.Check(packed); err != nil {
+		if err := dnspool.TunnelProbe(ctx, h.logger, address, probe.Query, probe.Check, h.options.DialerOptions); err != nil {
 			return E.Cause(err, "tunnel ", probe.Name, " probe")
 		}
 	}

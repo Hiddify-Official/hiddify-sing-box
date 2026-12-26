@@ -155,6 +155,8 @@ the packets instead of `noise` (Xray has turned inline scripts off for now).
 | `resolvers[].quicConfig` | object | — | QUIC settings of a DoH resolver over h3, as Xray's `quicParams`. |
 | `extraPoll` | number | `0` | Extra empty queries per write, 0 to 3, so replies come back sooner. |
 
+`xdns` asks each resolver from a new local port every ten queries, as some filters silence a flow of DNS queries.
+
 The settings of earlier Xray versions still load: `"resolvers": ["t.example.com+udp://8.8.8.8:53"]`
 becomes the domain `t.example.com` with the resolver `udp://8.8.8.8:53`, and `{"name": ...}` and
 `{"type": ..., "addr": ...}` become `names` and `addrs`.

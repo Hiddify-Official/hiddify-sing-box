@@ -2,11 +2,14 @@ package dnstt
 
 import (
 	"context"
+	"net"
 	"testing"
 	"time"
 
 	dnstt "github.com/net2share/vaydns/client"
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing/common/json/badoption"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	"github.com/stretchr/testify/require"
@@ -56,33 +59,50 @@ func TestH_DnsttDeadTunnelDropped(t *testing.T) {
 }
 
 // When every resolver fails its test the outbound is failed, saying why, and the tests stop with
-// the outbound.
+// the outbound. With the pool too, whose tests go on.
 func TestH_DnsttAllResolversFail(t *testing.T) {
-	// no answer to the pre-test: the resolver fails at once
-	addr := startLocalDNS(t, func(w dns.ResponseWriter, q *dns.Msg) {
-		r := new(dns.Msg)
-		r.SetReply(q)
-		_ = w.WriteMsg(r)
-	})
-	options := validOptions()
-	options.Resolvers = []string{addr}
-	out := newTestOutbound(t, options)
+	for name, pooled := range map[string]bool{"pool": true, "no pool": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// it answers, but not from the tunnel's server
+			pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+			require.NoError(t, err)
+			server := &dns.Server{PacketConn: pc, Handler: dns.HandlerFunc(func(w dns.ResponseWriter, q *dns.Msg) {
+				r := new(dns.Msg)
+				r.SetReply(q)
+				_ = w.WriteMsg(r)
+			})}
+			go server.ActivateAndServe()
+			t.Cleanup(func() { server.Shutdown() })
+			options := validOptions()
+			options.Resolvers = []string{pc.LocalAddr().String()}
+			options.SmartPool = &option.SmartPoolOptions{Enabled: pooled}
+			handshakeTimeout := badoption.Duration(300 * time.Millisecond)
+			options.HandshakeTimeout = &handshakeTimeout
+			out := newTestOutbound(t, options)
+			require.Equal(t, pooled, out.pool != nil)
 
-	done := make(chan struct{})
-	go func() {
-		out.testResolvers()
-		close(done)
-	}()
-	require.Eventually(t, func() bool { return out.Status() == adapter.StatusFailed }, 10*time.Second, 10*time.Millisecond)
-	require.ErrorContains(t, out.StatusError(), "none of the 1 resolvers passed the test")
-	_, err := out.DialContext(context.Background(), N.NetworkTCP, M.ParseSocksaddr("1.1.1.1:80"))
-	require.ErrorContains(t, err, "none of the 1 resolvers passed the test")
+			done := make(chan struct{})
+			go func() {
+				if pooled {
+					out.fillPool()
+				} else {
+					out.testResolvers()
+				}
+				close(done)
+			}()
+			require.Eventually(t, func() bool { return out.Status() == adapter.StatusFailed }, 10*time.Second, 10*time.Millisecond)
+			require.ErrorContains(t, out.StatusError(), "none of the 1 resolvers passed the test")
+			_, err = out.DialContext(context.Background(), N.NetworkTCP, M.ParseSocksaddr("1.1.1.1:80"))
+			require.ErrorContains(t, err, "none of the 1 resolvers passed the test")
 
-	require.NoError(t, out.Close())
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the resolver tests go on after Close")
+			require.NoError(t, out.Close())
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the resolver tests go on after Close")
+			}
+		})
 	}
 }
 
