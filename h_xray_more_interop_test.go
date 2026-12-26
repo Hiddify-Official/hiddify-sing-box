@@ -19,9 +19,9 @@ func TestH_XrayXHTTPPlacements(t *testing.T) {
 	for _, binary := range hXrayBinaries(t) {
 		version := hXrayVersion(t, binary)
 		for _, variant := range []hInteropXHTTPOptions{
-			{"query", `"sessionIDPlacement": "query", "seqPlacement": "query"`, `"session_placement": "query", "seq_placement": "query"`},
-			{"header", `"sessionIDPlacement": "header", "seqPlacement": "header"`, `"session_placement": "header", "seq_placement": "header"`},
-			{"cookie", `"sessionIDPlacement": "cookie", "seqPlacement": "cookie"`, `"session_placement": "cookie", "seq_placement": "cookie"`},
+			{"query", `"sessionPlacement": "query", "sessionIDPlacement": "query", "seqPlacement": "query"`, `"session_placement": "query", "seq_placement": "query"`},
+			{"header", `"sessionPlacement": "header", "sessionIDPlacement": "header", "seqPlacement": "header"`, `"session_placement": "header", "seq_placement": "header"`},
+			{"cookie", `"sessionPlacement": "cookie", "sessionIDPlacement": "cookie", "seqPlacement": "cookie"`, `"session_placement": "cookie", "seq_placement": "cookie"`},
 			{"seq alone", `"seqPlacement": "query"`, `"seq_placement": "query"`},
 			{"data in headers", `"uplinkDataPlacement": "header", "scMaxEachPostBytes": 4000, "scMinPostsIntervalMs": 1`, `"uplink_data_placement": "header", "sc_min_posts_interval_ms": 1`},
 			{"data in cookies", `"uplinkDataPlacement": "cookie", "scMaxEachPostBytes": 4000, "scMinPostsIntervalMs": 1`, `"uplink_data_placement": "cookie", "sc_min_posts_interval_ms": 1`},
