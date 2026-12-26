@@ -99,5 +99,5 @@ func TestH_NarrowPathLowersMSS(t *testing.T) {
 	}
 	require.EqualValues(t, narrowMSS, mss())
 	close(widen)
-	require.Eventually(t, func() bool { return mss() == 1400-header.IPv6MinimumSize-header.TCPMinimumSize }, 5*time.Second, 50*time.Millisecond)
+	require.Eventually(t, func() bool { return int(mss()) == int(stackMTU(1400))-header.IPv6MinimumSize-header.TCPMinimumSize }, 5*time.Second, 50*time.Millisecond)
 }

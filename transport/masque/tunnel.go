@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip" //H
 	"os"
 	"sync"
 	"sync/atomic"
@@ -68,12 +69,16 @@ func NewTunnel(ctx context.Context, logger logger.ContextLogger, options TunnelO
 		MTU:        options.MTU, //H
 		Address:    options.Address,
 	}
+	var tunnel *Tunnel                                      //H
+	deviceOptions.TCPCongestion = func(netip.Addr) string { //H
+		return tunnel.tcpCongestion() //H
+	} //H
 	tunDevice, err := NewDevice(deviceOptions)
 	if err != nil {
 		return nil, E.Cause(err, "create MASQUE device")
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	return &Tunnel{
+	tunnel = &Tunnel{ //H
 		ctx:          ctx,
 		cancel:       cancel,
 		logger:       logger,
@@ -81,7 +86,8 @@ func NewTunnel(ctx context.Context, logger logger.ContextLogger, options TunnelO
 		tunDevice:    tunDevice,
 		tunnelDevice: NewNetstackAdapter(tunDevice),
 		failures:     make(map[bool]int),
-	}, nil
+	}
+	return tunnel, nil //H
 }
 
 func (e *Tunnel) Start(resolve bool) error {
