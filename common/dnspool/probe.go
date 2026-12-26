@@ -146,7 +146,7 @@ func TunnelProbe(ctx context.Context, logger log.ContextLogger, resolver string,
 	if err != nil {
 		return err
 	}
-	if config.Dialer, err = DialFunc(ctx, dialerOptions); err != nil {
+	if config.Dialer, err = DialFunc(ctx, dialerOptions, 0); err != nil {
 		return err
 	}
 	options := managerOptions(logger, "probe", PoolOptions{PerAttempt: ProbeTimeout, Deadline: ProbeTimeout, FixedAttemptTimeout: true})

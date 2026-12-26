@@ -46,8 +46,9 @@ throttled or blocked, by spreading the load and leaving out the ones that stop w
   once all had a turn and fewer than ten work, the failed ones are checked again, after 5 seconds
   and then at longer waits, up to 5 minutes, and at once when the device's network changes.
   Nothing is checked, and no score is lowered, while there is no network.
-- The pool relays the tunnel's queries over one long-lived socket per resolver, so it adds almost
-  nothing to a query's time. Toward the pool, DNSTT runs 300 workers (`udp-workers` sets another
+- The pool relays the tunnel's queries over a socket per resolver that moves to a new local port every
+  `queries_per_socket` queries, so it adds almost nothing to a query's time. On an Iranian line a flow
+  of DNS queries, the same ports on both sides, goes silent after 15 to 27 of them. Toward the pool, DNSTT runs 300 workers (`udp-workers` sets another
   number), each keeping one query out on a socket of its own, instead of 100 workers that open a
   socket per query, which is meant for real resolvers, for random source ports.
 - Each query goes to one of the best resolvers under their rate cap (`load_balance: auto`). A
@@ -153,6 +154,7 @@ throttled or blocked, by spreading the load and leaving out the ones that stop w
 | `probe_interval` | duration | `5s` | How often a down resolver is checked. |
 | `down_after` | int | `8` | Timeouts or network errors in a row before a resolver is down. |
 | `duplicate` | int | `1`; masterdns: its `packet_duplication`, else `3` | How many times each query may be sent, copies included; the pool sends as many as carry data. The copies go only to resolvers without a rate limit, and every answer reaches the tunnel. |
+| `queries_per_socket` | int | `10` | How many queries go to a resolver over UDP from one local port before the next port is used; `-1`: one port for all. Soar's own paths follow it too. |
 | `discovery` | object | | How "auto" resolvers are found, the same for DNSTT, MasterDNS and Soar: `country` (ISO code of the device's network; hiddify-core fills it from the app's region), `sample_ranges` (addresses of the country's ranges to try last, default 0), `want` (working resolvers to keep: 10 for the pool, 16 for Soar's client), `concurrency` (tests at once: 100 for the pool, 16 for Soar's client), `pace` (least gap between two tests: none for the pool, `20ms` for Soar's client). |
 
 The resolvers themselves are the outbound's `resolvers`: `host:port` or `host` for UDP,

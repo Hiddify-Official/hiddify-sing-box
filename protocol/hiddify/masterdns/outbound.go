@@ -199,7 +199,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	resolvers := []string(options.Resolvers)
 	if options.SmartPool.IsEnabled() {
 		poolOptions := dnspool.PoolOptionsFrom(options.SmartPool)
-		dial, err := dnspool.DialFunc(ctx, options.DialerOptions)
+		dial, err := dnspool.DialFunc(ctx, options.DialerOptions, poolOptions.QueriesPerSocket)
 		if err != nil {
 			return nil, err
 		}

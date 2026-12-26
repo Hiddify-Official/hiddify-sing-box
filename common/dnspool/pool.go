@@ -10,10 +10,12 @@ import (
 	multidns "github.com/hiddify/hmrd_multi_resolver_dns"
 	utls "github.com/refraction-networking/utls"
 	"github.com/sagernet/sing-box/common/dialer"
+	"github.com/sagernet/sing-box/common/portrotate"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
 )
 
 // PoolOptions tune a resolver pool, from an outbound's smart_pool block. Zero values take the
@@ -35,6 +37,8 @@ type PoolOptions struct {
 	// client times its own retransmissions by the round trip (DNSTT's KCP) a held query inflates
 	// the round trip and shrinks its window. The multidns release in use never holds one.
 	FailFast bool
+	// QueriesPerSocket is how many queries go to a resolver from one local port (portrotate.New).
+	QueriesPerSocket int
 	// FixedAttemptTimeout keeps each try at PerAttempt instead of the adaptive timeout
 	// (multidns.Options.DisableAdaptiveTimeout: the mean latency plus four deviations, from
 	// 300 ms). A tunnel whose server holds an idle query before answering (Soar's held polls)
@@ -55,6 +59,8 @@ func PoolOptionsFrom(options *option.SmartPoolOptions) PoolOptions {
 		ProbeInterval: time.Duration(options.ProbeInterval),
 		DownAfter:     options.DownAfter,
 		Duplicate:     options.Duplicate,
+
+		QueriesPerSocket: options.QueriesPerSocket,
 	}
 }
 
@@ -84,15 +90,22 @@ func pacingMaxWait(failFast bool) time.Duration {
 // DialFunc returns the dial function the pool's resolver sockets use: a
 // sing-box default dialer with the outbound's dialer options, so
 // bind_interface, routing_mark and the platform's socket protection apply
-// and, on a VPN, the queries do not loop back into the tunnel.
-func DialFunc(ctx context.Context, dialerOptions option.DialerOptions) (multidns.DialFunc, error) {
+// and, on a VPN, the queries do not loop back into the tunnel. The UDP ones move
+// to a new local port every queriesPerSocket queries (see portrotate).
+func DialFunc(ctx context.Context, dialerOptions option.DialerOptions, queriesPerSocket int) (multidns.DialFunc, error) {
 	dialerOptions.Detour = option.OutboundReference{}
 	d, err := dialer.NewDefault(ctx, dialerOptions)
 	if err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context, network, address string) (net.Conn, error) {
-		return d.DialContext(ctx, network, M.ParseSocksaddr(address))
+	return func(dialCtx context.Context, network, address string) (net.Conn, error) {
+		destination := M.ParseSocksaddr(address)
+		if N.NetworkName(network) != N.NetworkUDP {
+			return d.DialContext(dialCtx, network, destination)
+		}
+		return portrotate.NewConn(queriesPerSocket, func() (net.Conn, error) {
+			return d.DialContext(ctx, network, destination)
+		})
 	}, nil
 }
 

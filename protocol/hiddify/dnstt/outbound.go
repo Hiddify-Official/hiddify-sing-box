@@ -147,7 +147,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 
 	if usePool(options, resolvers) {
 		poolOptions := poolOptions(options)
-		dial, err := dnspool.DialFunc(ctx, options.DialerOptions)
+		dial, err := dnspool.DialFunc(ctx, options.DialerOptions, poolOptions.QueriesPerSocket)
 		if err != nil {
 			return nil, err
 		}

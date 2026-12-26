@@ -98,7 +98,7 @@ func (h *Outbound) fillPool() {
 // testTunnel makes a tunnel to the server through one resolver, over a pool of its own.
 func (h *Outbound) testTunnel(address string) error {
 	options := poolOptions(h.options)
-	dial, err := dnspool.DialFunc(h.ctx, h.options.DialerOptions)
+	dial, err := dnspool.DialFunc(h.ctx, h.options.DialerOptions, options.QueriesPerSocket)
 	if err != nil {
 		return err
 	}

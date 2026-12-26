@@ -30,7 +30,7 @@ func closedUDPAddr(t *testing.T) string {
 func TestH_DnspoolFill(t *testing.T) {
 	t.Parallel()
 	logger := log.NewNOPFactory().Logger()
-	dial, err := DialFunc(context.Background(), option.DialerOptions{})
+	dial, err := DialFunc(context.Background(), option.DialerOptions{}, 0)
 	require.NoError(t, err)
 	pool, err := StartPool(logger, "test", PoolOptions{DownAfter: 1, PerAttempt: 200 * time.Millisecond, Deadline: 300 * time.Millisecond, ProbeInterval: time.Hour}, dial)
 	require.NoError(t, err)

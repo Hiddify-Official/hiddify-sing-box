@@ -27,6 +27,7 @@ import (
 	"github.com/sagernet/sing-box/adapter/outbound"
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/common/dnspool"
+	"github.com/sagernet/sing-box/common/portrotate"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
@@ -185,8 +186,11 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
+	queriesPerSocket := dnspool.PoolOptionsFrom(options.SmartPool).QueriesPerSocket
 	listenOutside := func(ctx context.Context) (net.PacketConn, error) {
-		return defaultDialer.ListenPacket(ctx, M.Socksaddr{})
+		return portrotate.New(queriesPerSocket, func() (net.PacketConn, error) {
+			return defaultDialer.ListenPacket(ctx, M.Socksaddr{})
+		})
 	}
 	config.ListenPacket = func(ctx context.Context, network, address string) (net.PacketConn, error) {
 		return newSplitPacketConn(ctx, nil, listenOutside)
@@ -203,7 +207,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 			}
 		}
 		poolOptions := dnspool.PoolOptionsFrom(options.SmartPool)
-		dial, err := dnspool.DialFunc(ctx, options.DialerOptions)
+		dial, err := dnspool.DialFunc(ctx, options.DialerOptions, poolOptions.QueriesPerSocket)
 		if err != nil {
 			return nil, err
 		}
