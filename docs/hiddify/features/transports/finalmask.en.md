@@ -49,7 +49,8 @@ DNS resolvers and `turn` through a relay, so the server's own address is never c
 - Inbounds take `finalmask` too, with the same JSON as their clients, Hiddify's or Xray's: the `udp`
   masks go on the socket and the `tcp` masks on each accepted connection. `proxy-protocol` has
   to be the last one there, and does what the inbound's `proxy_protocol` does. A WireGuard endpoint with a `listen_port`
-  has them on that port, for the packets of all its peers. An AmneziaWG endpoint uses the masks to reach its
+  whose peers have no `address` is a server and has them on that port, for the packets of all its peers. With the
+  `address` of a peer it is a client: the masks are on its way to the peer, and it does not listen. An AmneziaWG endpoint uses the masks to reach its
   peers only.
 - The masks are Xray-core's own code (from Xray-core v26.12.22), except `merge` and `oob`, which
   come from patterniha's Xray-core; their behavior and settings follow Xray's documentation for

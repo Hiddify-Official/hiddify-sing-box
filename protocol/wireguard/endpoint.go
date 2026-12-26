@@ -159,13 +159,16 @@ func newEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		return nil, err
 	}
 	ep.outboundDialer = outboundDialer
-	if options.Detour.Tag == "" && options.ListenPort != 0 { //H: see h_masked_listener.go
+	if options.ListenPort != 0 && !options.FinalMask.IsEmpty() && !isMaskedServer(options) { //H
+		logger.Warn("with finalmask and the address of a peer the endpoint does not listen on listen_port: it reaches its peers, and they do not reach it") //H
+	} //H
+	if options.Detour.Tag == "" && isMaskedServer(options) { //H: see h_masked_listener.go
 		ep.masks, err = finalmask.Build(options.FinalMask) //H
 		if err != nil {                                    //H
 			return nil, E.Cause(err, "finalmask") //H
 		} //H
 	} //H
-	if options.Detour.Tag == "" && (options.FinalMask.IsEmpty() || ep.masks != nil) { //H: a finalmask is the outbound dialer's without a port
+	if options.Detour.Tag == "" && (options.FinalMask.IsEmpty() || ep.masks != nil) { //H: a finalmask is the outbound dialer's, but a server's
 		ep.udpDialer, err = dialer.NewDefault(ctx, options.DialerOptions)
 		if err != nil {
 			return nil, err
