@@ -95,3 +95,45 @@ func TestH_UDPQuerySurvivesReset(t *testing.T) {
 	_, err := transport.Exchange(context.Background(), hQuestion("example.com."))
 	require.ErrorIs(t, err, net.ErrClosed)
 }
+
+// A flow that is cut is left for a new connection, within the query that finds out.
+func TestH_UDPQueryLeavesACutFlow(t *testing.T) {
+	hFastRetransmit(t)
+	var first atomic.Pointer[string]
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	var cut atomic.Bool
+	go func() {
+		buffer := make([]byte, 4096)
+		for {
+			n, client, err := conn.ReadFrom(buffer)
+			if err != nil {
+				return
+			}
+			address := client.String()
+			first.CompareAndSwap(nil, &address)
+			query := new(mDNS.Msg)
+			if cut.Load() && *first.Load() == address || query.Unpack(buffer[:n]) != nil {
+				continue
+			}
+			content, _ := new(mDNS.Msg).SetReply(query).Pack()
+			_, _ = conn.WriteTo(content, client)
+		}
+	}()
+	transport := NewUDPRaw(log.NewNOPFactory().Logger(), dns.TransportAdapter{}, N.SystemDialer, M.SocksaddrFromNet(conn.LocalAddr()))
+	t.Cleanup(func() { transport.multiplexer.Close() })
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, err = transport.Exchange(ctx, hQuestion("before."))
+	require.NoError(t, err)
+	cut.Store(true)
+	_, err = transport.Exchange(ctx, hQuestion("after."))
+	require.NoError(t, err)
+	pool := transport.multiplexer.connection
+	require.Eventually(t, func() bool {
+		pool.access.Lock()
+		defer pool.access.Unlock()
+		return len(pool.state.all) == 1
+	}, time.Second, 5*time.Millisecond, "the cut connection is closed with its last query")
+}

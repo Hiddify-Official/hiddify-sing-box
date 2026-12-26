@@ -81,16 +81,48 @@ func (e *udpExchange) retransmit() {
 		return
 	}
 	e.left--
+	silent := e.left < udpRetransmitLimit-1 // the second and later: two sendings had no answer
 	if e.left > 0 {
 		e.interval *= 2
 		e.timer = time.AfterFunc(e.interval, e.retransmit)
 	}
 	e.access.Unlock()
+	if silent {
+		e.multiplexer.leaveSilent(e.message)
+	}
 	e.multiplexer.ExchangeAsync(e.ctx, e.message, func(response *mDNS.Msg, err error) {
 		if err == nil {
 			e.finish(response, nil)
 		}
 	})
+}
+
+// leaveSilent has the next queries take a new connection, when the one that message went out on has
+// received nothing at all since. Its flow may be cut (a NAT that forgot it, a proxy's QUIC connection
+// that no longer answers), and every resend over it was lost too, until the query failed after 10
+// seconds. Queries that wait on the old connection may still be answered there.
+func (m *queryMultiplexer) leaveSilent(message *mDNS.Msg) {
+	var silent []*multiplexConn
+	m.queryAccess.Lock()
+	for _, pending := range m.queries {
+		if pending.message == message && pending.conn.readEpoch.Load() == pending.readEpoch {
+			silent = append(silent, pending.conn)
+		}
+	}
+	m.queryAccess.Unlock()
+	for _, conn := range silent {
+		m.connection.retire(conn)
+	}
+}
+
+// retire takes conn out of use for new users; it is closed with its last one.
+func (p *ConnPool[T]) retire(conn T) {
+	p.access.Lock()
+	shouldClose := !p.closed && p.retireShared(p.state, conn)
+	p.access.Unlock()
+	if shouldClose {
+		p.options.Close(conn, net.ErrClosed)
+	}
 }
 
 func (e *udpExchange) finish(response *mDNS.Msg, err error) {
