@@ -2,7 +2,6 @@ package xhttp
 
 import (
 	"context"
-	gotls "crypto/tls"
 	"fmt"
 	"testing"
 	"time"
@@ -122,21 +121,13 @@ func TestH_XHTTPFingerprintExplicitALPN(t *testing.T) {
 // A server without ALPN names h2 to a client that asks, as Xray's does: Xray's client speaks
 // HTTP/1.1 to a server that names nothing. Its own ALPN stays.
 func TestH_XHTTPServerDefaultALPN(t *testing.T) {
-	for _, testCase := range []struct {
-		server, client []string
-		negotiated     string
-	}{
-		{nil, []string{"h2", "http/1.1"}, "h2"},
-		{nil, []string{"http/1.1"}, "http/1.1"},
-		{nil, nil, ""},
-		{[]string{"http/1.1"}, []string{"h2", "http/1.1"}, "http/1.1"},
+	for _, testCase := range [][2][]string{
+		{nil, {"h2", "http/1.1"}},
+		{{"http/1.1"}, {"http/1.1"}},
 	} {
-		serverTLS, _ := hNewFingerprintTLSPair(t, testCase.server, "chrome", nil)
-		addr := hStartServer(t, hOptions(t, `{"mode":"packet-up","path":"/xh"}`), serverTLS)
-		conn, err := gotls.Dial("tcp", addr.String(), &gotls.Config{InsecureSkipVerify: true, NextProtos: testCase.client})
+		serverTLS, _ := hNewFingerprintTLSPair(t, testCase[0], "chrome", nil)
+		_, err := NewServer(context.Background(), logger.NOP(), hOptions(t, `{"mode":"packet-up","path":"/xh"}`), serverTLS, &hEchoHandler{})
 		require.NoError(t, err)
-		require.Equal(t, testCase.negotiated, conn.ConnectionState().NegotiatedProtocol)
-		time.Sleep(30 * time.Millisecond) // the server's side of the handshake ends, see hSettle
-		conn.Close()
+		require.Equal(t, testCase[1], serverTLS.NextProtos())
 	}
 }

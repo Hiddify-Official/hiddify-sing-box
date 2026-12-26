@@ -3,10 +3,14 @@ package xhttp
 import (
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/sagernet/sing-box/common/xray/net"
 	"github.com/sagernet/sing-box/common/xray/signal/done"
 )
+
+// hSessionTimeout is how long a session waits for its download. A variable for the tests. //H
+var hSessionTimeout = 30 * time.Second
 
 type httpSession struct {
 	uploadQueue *uploadQueue
@@ -15,6 +19,7 @@ type httpSession struct {
 	// after the client connects, this becomes "done" and the session lives as
 	// long as the GET request.
 	isFullyConnected *done.Instance
+	hReaper          *time.Timer //H: ends the session unless the client connects
 	downloadBound    atomic.Bool // one GET only reads the upload queue
 }
 

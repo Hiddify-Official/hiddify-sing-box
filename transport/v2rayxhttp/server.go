@@ -181,7 +181,11 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 							if err != nil {
 								break
 							}
-							time.Sleep(time.Duration(scStreamUpServerSecs.Rand()) * time.Second)
+							select { //H: it slept on for up to 80 seconds after the connection
+							case <-time.After(time.Duration(scStreamUpServerSecs.Rand()) * time.Second): //H
+							case <-httpSC.Wait(): //H
+								return //H
+							} //H
 						}
 					}()
 				}
@@ -236,6 +240,7 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 			// after GET is done, the connection is finished. disable automatic
 			// session reaping, and handle it in defer
 			currentSession.isFullyConnected.Close()
+			currentSession.hReaper.Stop() //H
 			defer s.sessions.Delete(sessionId)
 		}
 		// magic header instructs nginx + apache to not buffer response body
@@ -346,21 +351,13 @@ func (s *Server) upsertSession(sessionId string) *httpSession {
 		uploadQueue:      NewUploadQueue(s.options.GetNormalizedScMaxBufferedPosts()),
 		isFullyConnected: done.New(),
 	}
+	session.hReaper = time.AfterFunc(hSessionTimeout, func() { //H: no goroutines that wait for it
+		if !session.isFullyConnected.Done() { //H
+			s.sessions.Delete(sessionId) //H
+			session.uploadQueue.Close()  //H
+		} //H
+	}) //H
 	s.sessions.Store(sessionId, session)
-	shouldReap := done.New()
-	go func() {
-		time.Sleep(30 * time.Second)
-		shouldReap.Close()
-	}()
-	go func() {
-		select {
-		case <-shouldReap.Wait():
-			s.sessions.Delete(sessionId)
-			session.uploadQueue.Close()
-		case <-session.isFullyConnected.Wait():
-		case <-s.ctx.Done():
-		}
-	}()
 	return session
 }
 
