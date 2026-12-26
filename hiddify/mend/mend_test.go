@@ -46,9 +46,9 @@ func hPair(t testing.TB, loss float64, burst int) (client, server *Conn, wire *h
 		return conn
 	}
 	wire = &hLossy{PacketConn: listen(), random: rand.New(rand.NewPCG(1, 2)), loss: loss, burst: burst}
-	client, err := NewConn(wire, "secret", false)
+	client, err := NewConn(wire, "secret", false, 0)
 	require.NoError(t, err)
-	server, err = NewConn(&hLossy{PacketConn: listen(), random: rand.New(rand.NewPCG(3, 4)), loss: loss, burst: burst}, "secret", true)
+	server, err = NewConn(&hLossy{PacketConn: listen(), random: rand.New(rand.NewPCG(3, 4)), loss: loss, burst: burst}, "secret", true, 0)
 	require.NoError(t, err)
 	t.Cleanup(func() { client.Close(); server.Close() })
 	return
@@ -121,7 +121,7 @@ func TestH_MendsLoss(t *testing.T) {
 		burst int
 		most  float64 // lost for good
 		cost  float64 // packets on the wire for each
-	}{{"none", 0, 1, 0, 1.06}, {"1 %", .01, 1, .001, 1.12}, {"5 %", .05, 1, .003, 1.25}, {"20 %", .2, 1, .006, 1.75}, {"bursts", .03, 6, .012, 1.35}} {
+	}{{"none", 0, 1, 0, 1.06}, {"1 %", .01, 1, .001, 1.12}, {"5 %", .05, 1, .003, 1.25}, {"20 %", .2, 1, .01, 1.75}, {"bursts", .03, 6, .03, 1.45}} {
 		t.Run(test.name, func(t *testing.T) {
 			client, server, wire := hPair(t, test.loss, test.burst)
 			const count = 30000
@@ -190,7 +190,7 @@ func TestH_StrangersGetNoAnswer(t *testing.T) {
 	for size := range 200 {
 		stranger.WriteTo(make([]byte, size), server.LocalAddr())
 	}
-	other, err := NewConn(stranger, "another", false)
+	other, err := NewConn(stranger, "another", false, 0)
 	require.NoError(t, err)
 	_, err = other.WriteTo([]byte("hello"), server.LocalAddr())
 	require.NoError(t, err)

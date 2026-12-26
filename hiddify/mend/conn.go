@@ -28,6 +28,7 @@ type arrived struct {
 type Conn struct {
 	net.PacketConn
 	sendKeys, receiveKeys *keys
+	order                 time.Duration
 
 	access    sync.RWMutex
 	sendings  map[netip.AddrPort]*sending
@@ -41,7 +42,9 @@ type Conn struct {
 	closeOnce    sync.Once
 }
 
-func NewConn(conn net.PacketConn, password string, server bool) (*Conn, error) {
+// NewConn wraps conn. order is how long packets behind a gap wait for it to be filled, for a protocol that needs them in
+// order (TCP in a tunnel); QUIC does not, and packets that come in bursts mislead its measure of the line. 0 waits for none.
+func NewConn(conn net.PacketConn, password string, server bool, order time.Duration) (*Conn, error) {
 	send, receive, err := newKeys(password, server)
 	if err != nil {
 		return nil, err
@@ -54,7 +57,7 @@ func NewConn(conn net.PacketConn, password string, server bool) (*Conn, error) {
 		_ = socket.SetWriteBuffer(7 << 20)
 	}
 	return &Conn{
-		PacketConn: conn, sendKeys: send, receiveKeys: receive,
+		PacketConn: conn, order: order, sendKeys: send, receiveKeys: receive,
 		sendings: make(map[netip.AddrPort]*sending), receivers: make(map[uint64]*receiving),
 		queue: make(chan arrived, queueSize), readDeadline: pipe.MakeDeadline(), done: make(chan struct{}),
 	}, nil
@@ -111,9 +114,9 @@ func (c *Conn) sendFeedback(r *receiving) {
 	defer packets.Put(packet)
 	body := packet[headerSize:]
 	putUint40(body, r.highest)
-	putUint40(body[5:], r.received)
-	binary.BigEndian.PutUint32(body[10:], r.lost)
-	binary.BigEndian.PutUint32(body[14:], r.delivered)
+	for i, n := range []uint32{r.line.came, r.line.missed, r.lost, r.delivered} {
+		binary.BigEndian.PutUint32(body[5+4*i:], n)
+	}
 	_, _ = c.PacketConn.WriteTo(s.sealer.seal(packet[:headerSize+feedbackSize], kindFeedback, 0), r.from)
 }
 

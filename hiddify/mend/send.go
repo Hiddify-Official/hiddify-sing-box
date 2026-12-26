@@ -19,6 +19,8 @@ const (
 	lostForGoodOK = 0.001
 )
 
+var epoch = time.Now()
+
 var packets = sync.Pool{New: func() any { return new([maxWire]byte) }}
 
 // sending is one direction of a session, at its sender.
@@ -40,7 +42,7 @@ type sending struct {
 
 	loss, margin                                      float64
 	rate                                              float64
-	fedCounter, fedReceived, fedLost, fedDelivered    uint64
+	fedCame, fedMissed, fedLost, fedDelivered         uint32
 	seenCounter                                       uint64
 	statPackets, statRepairs, statTail, statLossTimes uint64
 }
@@ -67,7 +69,8 @@ func (s *sending) covers() int {
 func (s *sending) send(payload []byte) error {
 	packet := packets.Get().(*[maxWire]byte)
 	defer packets.Put(packet)
-	n := copy(packet[headerSize:], payload)
+	binary.BigEndian.PutUint16(packet[headerSize:], uint16(time.Since(epoch).Milliseconds()))
+	n := timeSize + copy(packet[headerSize+timeSize:], payload)
 	s.access.Lock()
 	defer s.access.Unlock()
 	number := s.next
@@ -172,30 +175,35 @@ func (s *sending) feedback(counter uint64, body []byte) {
 	if len(body) < feedbackSize {
 		return
 	}
-	highest, received := uint40(body), uint40(body[5:])
-	lost, delivered := uint64(binary.BigEndian.Uint32(body[10:])), uint64(binary.BigEndian.Uint32(body[14:]))
+	number := func(at int) uint32 { return binary.BigEndian.Uint32(body[at:]) }
+	highest, came, missed, lost, delivered := uint40(body), number(5), number(9), number(13), number(17)
 	s.access.Lock()
 	defer s.access.Unlock()
-	if counter <= s.seenCounter || highest > s.sealer.counter.Load() || highest < s.fedCounter+40 {
-		return // an old one, or it tells of too few
+	if counter <= s.seenCounter || highest > s.sealer.counter.Load() {
+		return // an old one
 	}
 	s.seenCounter = counter
-	sample := max(0, 1-float64(received-s.fedReceived)/float64(highest-s.fedCounter))
-	if s.fedCounter == 0 {
-		s.loss = sample
-	} else if sample > s.loss {
-		s.loss += (sample - s.loss) / 2
-	} else {
-		s.loss += (sample - s.loss) / 10
+	if gone := int32(missed - s.fedMissed); int32(came-s.fedCame)+gone >= 64 {
+		seen := int32(came-s.fedCame) + gone
+		sample := float64(max(0, gone)) / float64(seen) // late ones are taken back
+		weight := 0.1                                   // down
+		if sample > s.loss {
+			weight = 0.4
+		}
+		if s.fedCame == 0 {
+			weight = 1
+		}
+		s.loss += (sample - s.loss) * min(1, weight*float64(seen)/256)
+		s.fedCame, s.fedMissed = came, missed
 	}
 	if passed := delivered - s.fedDelivered + lost - s.fedLost; passed > 0 {
-		if float64(lost-s.fedLost)/float64(passed) > lostForGoodOK {
+		if float64(lost-s.fedLost)/float64(passed) > lostForGoodOK+s.loss/50 {
 			s.margin = min(4, s.margin*1.3)
 		} else {
 			s.margin = max(0.5, s.margin*0.98)
 		}
 	}
-	s.fedCounter, s.fedReceived, s.fedLost, s.fedDelivered = highest, received, lost, delivered
+	s.fedLost, s.fedDelivered = lost, delivered
 	s.setRate()
 }
 
