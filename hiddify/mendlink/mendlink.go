@@ -23,6 +23,7 @@ import (
 	"github.com/sagernet/quic-go"
 	"github.com/sagernet/sing-box/hiddify/mend"
 	"github.com/sagernet/sing-box/hiddify/quicbbr"
+	"github.com/sagernet/sing-box/hiddify/quicsilence"
 	"github.com/sagernet/sing/common/baderror"
 	E "github.com/sagernet/sing/common/exceptions"
 )
@@ -234,7 +235,7 @@ type Client struct {
 func NewClient(password string) *Client { return &Client{password: password} }
 
 func (c *Client) alive() *quic.Conn {
-	if c.conn != nil && c.conn.Context().Err() == nil {
+	if c.conn != nil && c.conn.Context().Err() == nil && !quicsilence.Leave(c.conn) {
 		return c.conn
 	}
 	return nil
