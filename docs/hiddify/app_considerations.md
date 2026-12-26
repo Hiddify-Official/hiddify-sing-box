@@ -6,7 +6,7 @@ do about it. Items marked **Required** break or misbehave until they are handled
 
 ## DNS tunnels
 
-- **The smart pool is on by default for DNSTT and MasterDNS too.** ray2sing in hiddify-core turns `smart_pool=0` (`smart-pool=0` of a dnstt link) into no `smart_pool` at all, which now means on: it should set `{"enabled": false}`, as it does for Soar. `name_encoding` of the `masterdns` outbound needs a link parameter there. See [MasterDNS](features/protocols/masterdns.en.md) and [DNSTT](features/protocols/dnstt.en.md).
+- **The smart pool is on by default for DNSTT and MasterDNS too.** Links: `smart_pool=0` turns it off (ray2sing writes the block with the pool off), and a masterdns link takes `name_encoding=base32`, for lines that filter names with digits; the server has to be ours. See [MasterDNS](features/protocols/masterdns.en.md) and [DNSTT](features/protocols/dnstt.en.md).
 
 ## Clock
 
