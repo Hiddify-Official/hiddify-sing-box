@@ -197,6 +197,7 @@ func (s *ServerEndpoint) resolve(ctx context.Context, domain string) ([]netip.Ad
 func (s *ServerEndpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	switch stage {
 	case adapter.StartStateInitialize:
+		s.deviceOptions.TCPCongestion = s.server.TCPCongestion //H
 		s.deviceOptions.MemoryPressure = oomkiller.MemoryPressure(s.ctx)
 		tunnelDevice, err := device.New(*s.deviceOptions)
 		if err != nil {

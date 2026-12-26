@@ -153,6 +153,7 @@ func NewClientEndpoint(ctx context.Context, router adapter.Router, logger log.Co
 func (c *ClientEndpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	switch stage {
 	case adapter.StartStateInitialize:
+		c.deviceOptions.TCPCongestion = c.client.TCPCongestion //H
 		c.deviceOptions.MemoryPressure = oomkiller.MemoryPressure(c.ctx)
 		tunnelDevice, err := device.New(*c.deviceOptions)
 		if err != nil {
