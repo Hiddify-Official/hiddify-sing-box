@@ -34,3 +34,13 @@ func (s *Server) TCPCongestion(peer netip.Addr) string {
 	}
 	return tcpcc.Default
 }
+
+// tcpCongestion is for the connections in a tunnel of WARP.
+func (e *Tunnel) tcpCongestion() string {
+	e.mtx.Lock()
+	defer e.mtx.Unlock()
+	if e.conn != nil && e.conn.http2 {
+		return "cubic"
+	}
+	return tcpcc.Default
+}

@@ -15,14 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sagernet/gvisor/pkg/tcpip"
-	"github.com/sagernet/gvisor/pkg/tcpip/adapters/gonet"
-	"github.com/sagernet/gvisor/pkg/tcpip/header"
 	"github.com/sagernet/quic-go"
 	"github.com/sagernet/quic-go/http3"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/transport/masque/connectip"
-	"github.com/sagernet/sing-tun"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 
@@ -86,7 +82,7 @@ func (i *hInternet) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer device.Close()
-	listener, err := gonet.ListenTCP(device.stack, tcpip.FullAddress{NIC: tun.DefaultNIC, Addr: tun.AddressFromAddr(web), Port: 80}, header.IPv4ProtocolNumber)
+	listener, err := device.stack.ListenTCP(netip.AddrPortFrom(web, 80))
 	if err != nil {
 		return
 	}
@@ -99,7 +95,7 @@ func (i *hInternet) serve(w http.ResponseWriter, r *http.Request) {
 		size, _ := strconv.Atoi(strings.Trim(r.URL.Path, "/"))
 		_, _ = w.Write(make([]byte, size))
 	}))
-	dnsConn, err := gonet.DialUDP(device.stack, &tcpip.FullAddress{NIC: tun.DefaultNIC, Addr: tun.AddressFromAddr(resolver), Port: 53}, nil, header.IPv4ProtocolNumber)
+	dnsConn, err := device.stack.ListenUDP(netip.AddrPortFrom(resolver, 53))
 	if err != nil {
 		return
 	}
