@@ -1,8 +1,13 @@
 package dnstt
 
 import (
+	"context"
+	"crypto/rand"
+	"encoding/base32"
 	"net"
+	"strings"
 
+	mDNS "github.com/miekg/dns"
 	dnstt "github.com/net2share/vaydns/client"
 	"github.com/sagernet/sing-box/common/dnspool"
 
@@ -27,13 +32,18 @@ const (
 	poolWorkers = 300
 	// testWorkers is that for the test of one resolver, a handshake.
 	testWorkers = 16
+	// maxTestTunnels is how many of these tests run at once.
+	maxTestTunnels = 8
 )
 
 // usePool reports whether the tunnel's queries go through the pool: unless smart_pool is false or
 // every resolver is to have a tunnel of its own, and always for a resolver that is not plain UDP.
-func usePool(options option.DnsttOptions, resolvers []ResolverS) bool {
-	for _, resolver := range resolvers {
-		if resolver.Resolver.ResolverType != dnstt.ResolverTypeUDP {
+func usePool(options option.DnsttOptions, resolvers []dnspool.Candidate) bool {
+	for _, candidate := range resolvers {
+		if candidate.Auto {
+			continue
+		}
+		if resolver, _ := getResolver(options, candidate.Address); resolver.ResolverType != dnstt.ResolverTypeUDP {
 			return true
 		}
 	}
@@ -67,10 +77,7 @@ func poolResolver(options option.DnsttOptions, address string) dnstt.Resolver {
 // fillPool puts the resolvers that carry a tunnel to the server into the pool, the ones that worked
 // before first, and tests more whenever fewer work.
 func (h *Outbound) fillPool() {
-	candidates := make([]dnspool.Candidate, len(h.candidateResolvers))
-	for i, resolver := range h.candidateResolvers {
-		candidates[i] = resolver.Candidate
-	}
+	candidates := h.candidateResolvers
 	history := h.loadHistory()
 	history.Sort(candidates)
 	discovery := h.options.SmartPool.DiscoveryOptions()
@@ -93,6 +100,76 @@ func (h *Outbound) fillPool() {
 		OnFirst:     h.setReady,
 		OnNone:      func() { h.ready.set(stateFailed) },
 	})
+}
+
+// testPoll asks the server for a packet through one resolver, as an idle tunnel does, under a name as
+// long as the tunnel's longest. It costs two queries, and most resolvers that do not carry the tunnel
+// fail here.
+func (h *Outbound) testPoll(ctx context.Context, address string) error {
+	// The server holds an idle poll for a second, or until the next one comes. Google answers
+	// SERVFAIL for a held one once it knows the server as a fast one, so there are two.
+	var record uint16
+	var polls [][]byte
+	for range 2 {
+		query, err := pollQuery(h.options)
+		if err != nil {
+			return err
+		}
+		wire, err := query.Pack()
+		if err != nil {
+			return err
+		}
+		record = query.Question[0].Qtype
+		polls = append(polls, wire)
+	}
+	return dnspool.TunnelProbe(ctx, h.logger, address, polls, func(wire []byte) error {
+		answer := new(mDNS.Msg)
+		if err := answer.Unpack(wire); err != nil {
+			return err
+		}
+		for _, rr := range answer.Answer {
+			if answer.Rcode == mDNS.RcodeSuccess && rr.Header().Rrtype == record {
+				return nil
+			}
+		}
+		return E.New("no answer of the tunnel's server: ", mDNS.RcodeToString[answer.Rcode])
+	}, h.options.DialerOptions)
+}
+
+// pollQuery is a query of a new client without a packet.
+func pollQuery(options option.DnsttOptions) (*mDNS.Msg, error) {
+	server, err := newTunnelServer(options)
+	if err != nil {
+		return nil, err
+	}
+	idSize, nameLen := 2, 101 // VayDNS's defaults, then DNSTT's
+	if options.DnsttCompat {
+		idSize, nameLen = 8, 253
+	} else if server.ClientIDSize > 0 {
+		idSize = server.ClientIDSize
+	}
+	if server.MaxQnameLen > 0 {
+		nameLen = server.MaxQnameLen
+	}
+	payload := make([]byte, max(dnstt.DNSNameCapacity(server.Addr, nameLen, server.MaxNumLabels), idSize+1))
+	_, _ = rand.Read(payload)
+	payload[idSize] = 223 // the length of a packet that is not there: the server leaves the rest
+	encoded := strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(payload))
+	var name strings.Builder
+	for len(encoded) > 0 {
+		label := encoded[:min(len(encoded), 63)]
+		encoded = encoded[len(label):]
+		name.WriteString(label + ".")
+	}
+	name.WriteString(strings.Trim(strings.TrimSpace(options.Domain), ".") + ".")
+	record, known := mDNS.StringToType[strings.ToUpper(options.RecordType)]
+	if !known {
+		record = mDNS.TypeTXT
+	}
+	query := new(mDNS.Msg)
+	query.SetQuestion(name.String(), record)
+	query.SetEdns0(4096, false)
+	return query, nil
 }
 
 // testTunnel makes a tunnel to the server through one resolver, over a pool of its own.

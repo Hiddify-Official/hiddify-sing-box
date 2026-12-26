@@ -2,9 +2,9 @@ package dnstt
 
 import (
 	"context"
+	"slices"
 	"time"
 
-	dnstt "github.com/net2share/vaydns/client"
 	"github.com/sagernet/sing-box/common/dnspool"
 	"github.com/sagernet/sing/common/batch"
 )
@@ -39,16 +39,17 @@ func (h *Outbound) startTestResolver() error {
 	b, _ := batch.New(h.ctx, batch.WithConcurrencyNum[any](concurrency))
 
 	// the shared order: built-in resolvers first, then by saved score, equals shuffled
-	ordered := make([]dnspool.Candidate, len(h.candidateResolvers))
-	byAddress := make(map[string]dnstt.Resolver, len(h.candidateResolvers))
-	for i, r := range h.candidateResolvers {
-		ordered[i] = r.Candidate
-		byAddress[r.Candidate.Address] = r.Resolver
-	}
+	ordered := slices.Clone(h.candidateResolvers)
 	history.Sort(ordered)
 
 	for i, candidate := range ordered {
-		resolver := byAddress[candidate.Address]
+		resolver, err := getResolver(h.options, candidate.Address)
+		if err != nil {
+			continue // the written ones were checked
+		}
+		if h.dialerControl != nil {
+			resolver.DialerControl = h.dialerControl
+		}
 
 		if discovery.Pace > 0 && i > 0 {
 			select {
@@ -102,6 +103,15 @@ func (h *Outbound) startTestResolver() error {
 func (h *Outbound) testResolver(ctx context.Context, candidate dnspool.Candidate) error {
 	if err := dnspool.PreTest(ctx, h.logger, candidate, h.options.PreTestDomain, h.options.PreTestRecordType, h.options.DialerOptions); err != nil {
 		return err
+	}
+	if err := h.testPoll(ctx, candidate.Address); err != nil {
+		return err
+	}
+	select { // a tunnel is a hundred goroutines and sockets
+	case h.testSlots <- struct{}{}:
+		defer func() { <-h.testSlots }()
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 	return h.testTunnel(candidate.Address)
 }

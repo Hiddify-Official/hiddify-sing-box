@@ -138,10 +138,14 @@ func Exchange(ctx context.Context, logger log.ContextLogger, resolver string, qu
 // probeInterval is how long a tunnel probe waits for its answer before it is sent again.
 const probeInterval = time.Second
 
-// TunnelProbe sends query, one that only the tunnel's server can answer, through a resolver until
+// queryGap is the time between the queries of one probe.
+const queryGap = 50 * time.Millisecond
+
+// TunnelProbe sends queries, ones that only the tunnel's server can answer, through a resolver until
 // check accepts an answer, within ProbeTimeout. It goes the way the pool's queries do, so it waits
-// past the empty answers a filter injects, and a lost packet does not fail the resolver.
-func TunnelProbe(ctx context.Context, logger log.ContextLogger, resolver string, query []byte, check func(answer []byte) error, dialerOptions option.DialerOptions) error {
+// past the empty answers a filter injects, and a lost packet does not fail the resolver. Several
+// queries go out queryGap apart, for a server that holds one until the next comes.
+func TunnelProbe(ctx context.Context, logger log.ContextLogger, resolver string, queries [][]byte, check func(answer []byte) error, dialerOptions option.DialerOptions) error {
 	config, err := multidns.ParseResolverURL(resolver)
 	if err != nil {
 		return err
@@ -164,13 +168,22 @@ func TunnelProbe(ctx context.Context, logger log.ContextLogger, resolver string,
 	rejected := 0 // answers: a resolver that is only busy says SERVFAIL once
 	err = E.New("no answer from the tunnel's server through resolver ", resolver)
 	for {
-		if submitErr := manager.Submit(query, func(answer []byte) {
-			select {
-			case answers <- answer:
-			default:
+		for i, query := range queries {
+			if i > 0 {
+				select {
+				case <-time.After(queryGap):
+				case <-ctx.Done():
+					return err
+				}
 			}
-		}); submitErr != nil {
-			return submitErr
+			if submitErr := manager.Submit(query, func(answer []byte) {
+				select {
+				case answers <- answer:
+				default:
+				}
+			}); submitErr != nil {
+				return submitErr
+			}
 		}
 	wait:
 		for {
@@ -178,7 +191,7 @@ func TunnelProbe(ctx context.Context, logger log.ContextLogger, resolver string,
 			case answer := <-answers:
 				if checkErr := check(answer); checkErr == nil {
 					return nil
-				} else if err = checkErr; rejected == 2 {
+				} else if err = checkErr; rejected == 3*len(queries)-1 {
 					return err
 				}
 				rejected++

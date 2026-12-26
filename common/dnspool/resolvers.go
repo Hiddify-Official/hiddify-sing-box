@@ -8,6 +8,7 @@ package dnspool
 import (
 	_ "embed"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 
@@ -111,10 +112,14 @@ func autoCandidates(discovery option.ResolverDiscoveryOptions) []Candidate {
 	for _, address := range SoarDiscovery(discovery).List() {
 		add(address, TierDiscovery)
 	}
-	for ip := range BuiltinResolvers() {
-		add(ip+":53", TierBuiltin)
+	var builtin map[string][]string // read again each time: kept, the maps take more than the tunnel
+	_ = json.Unmarshal(builtinResolversJSON, &builtin)
+	for _, resolvers := range builtin {
+		for _, ip := range resolvers {
+			add(ip+":53", TierBuiltin)
+		}
 	}
-	return candidates
+	return slices.Clip(candidates)
 }
 
 // SoarDiscovery is a Soar discovery configuration for the discovery settings, unset ones left to

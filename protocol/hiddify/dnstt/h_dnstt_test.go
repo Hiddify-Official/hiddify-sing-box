@@ -2,6 +2,7 @@ package dnstt
 
 import (
 	"context"
+	"encoding/base32"
 	"net"
 	"strings"
 	"sync"
@@ -37,96 +38,77 @@ func newTestOutbound(t *testing.T, options option.DnsttOptions) *Outbound {
 	return out.(*Outbound)
 }
 
-func TestH_DnsttGetConfigResolvers(t *testing.T) {
+func TestH_DnsttGetResolver(t *testing.T) {
 	t.Parallel()
 	timeout := badoption.Duration(3 * time.Second)
 	workers := 7
 	options := option.DnsttOptions{
-		Resolvers:         []string{"8.8.8.8:53", "https://dns.example/dns-query", "dot://1.1.1.1:853"},
 		UdpAcceptErrors:   true,
 		UdpSharedSocket:   true,
 		UdpTimeout:        &timeout,
 		UdpWorkers:        &workers,
 		UTLSClientHelloID: "firefox",
 	}
-	resolvers, err := getConfigResolvers(options)
-	require.NoError(t, err)
-	require.Len(t, resolvers, 3)
-
-	require.Equal(t, dnstt.ResolverTypeUDP, resolvers[0].Resolver.ResolverType)
-	require.Equal(t, "8.8.8.8:53", resolvers[0].Resolver.ResolverAddr)
-	require.Equal(t, dnstt.ResolverTypeDOH, resolvers[1].Resolver.ResolverType)
-	require.Equal(t, "https://dns.example/dns-query", resolvers[1].Resolver.ResolverAddr)
-	require.Equal(t, dnstt.ResolverTypeDOT, resolvers[2].Resolver.ResolverType)
-	require.Equal(t, "1.1.1.1:853", resolvers[2].Resolver.ResolverAddr)
-	for _, r := range resolvers {
-		require.False(t, r.Candidate.Auto)
-		require.True(t, r.Resolver.UDPAcceptErrors)
-		require.True(t, r.Resolver.UDPSharedSocket)
-		require.Equal(t, 3*time.Second, r.Resolver.UDPTimeout)
-		require.Equal(t, 7, r.Resolver.UDPWorkers)
-		require.NotNil(t, r.Resolver.UTLSClientHelloID)
+	for address, want := range map[string]dnstt.Resolver{
+		"8.8.8.8:53":                    {ResolverType: dnstt.ResolverTypeUDP, ResolverAddr: "8.8.8.8:53"},
+		"9.9.9.9":                       {ResolverType: dnstt.ResolverTypeUDP, ResolverAddr: "9.9.9.9:53"},
+		"2620:fe::fe":                   {ResolverType: dnstt.ResolverTypeUDP, ResolverAddr: "[2620:fe::fe]:53"},
+		"https://dns.example/dns-query": {ResolverType: dnstt.ResolverTypeDOH, ResolverAddr: "https://dns.example/dns-query"},
+		"dot://1.1.1.1:853":             {ResolverType: dnstt.ResolverTypeDOT, ResolverAddr: "1.1.1.1:853"},
+		"dot://9.9.9.9":                 {ResolverType: dnstt.ResolverTypeDOT, ResolverAddr: "9.9.9.9:853"},
+	} {
+		resolver, err := getResolver(options, address)
+		require.NoError(t, err)
+		require.Equal(t, want.ResolverType, resolver.ResolverType, address)
+		require.Equal(t, want.ResolverAddr, resolver.ResolverAddr)
+		require.True(t, resolver.UDPAcceptErrors)
+		require.True(t, resolver.UDPSharedSocket)
+		require.Equal(t, 3*time.Second, resolver.UDPTimeout)
+		require.Equal(t, 7, resolver.UDPWorkers)
+		require.NotNil(t, resolver.UTLSClientHelloID)
 	}
-
-	// the port may be left out, and a resolver of a kind VayDNS does not have is the pool's alone
-	resolvers, err = getConfigResolvers(option.DnsttOptions{Resolvers: []string{"9.9.9.9", "dot://9.9.9.9", "2620:fe::fe", "tcp://9.9.9.9"}})
+	resolver, err := getResolver(options, "tcp://9.9.9.9")
 	require.NoError(t, err)
-	require.Equal(t, "9.9.9.9:53", resolvers[0].Resolver.ResolverAddr)
-	require.Equal(t, "9.9.9.9:853", resolvers[1].Resolver.ResolverAddr)
-	require.Equal(t, "[2620:fe::fe]:53", resolvers[2].Resolver.ResolverAddr)
-	require.Empty(t, resolvers[3].Resolver.ResolverType)
-	require.Equal(t, "tcp://9.9.9.9", resolvers[3].Candidate.Address)
-
-	resolvers, err = getConfigResolvers(option.DnsttOptions{Resolvers: []string{"9.9.9.9:53"}})
+	require.Empty(t, resolver.ResolverType, "only the pool can use it")
+	resolver, err = getResolver(option.DnsttOptions{}, "9.9.9.9")
 	require.NoError(t, err)
-	require.Nil(t, resolvers[0].Resolver.UTLSClientHelloID)
-	require.False(t, resolvers[0].Resolver.UDPSharedSocket)
+	require.Nil(t, resolver.UTLSClientHelloID)
+	require.False(t, resolver.UDPSharedSocket)
 
-	resolvers, err = getConfigResolvers(option.DnsttOptions{})
-	require.NoError(t, err)
-	require.Empty(t, resolvers)
+	_, err = getConfigResolvers(option.DnsttOptions{Resolvers: []string{"quic://9.9.9.9"}})
+	require.ErrorContains(t, err, "invalid resolver address")
 }
 
 func TestH_DnsttAutoResolvers(t *testing.T) {
 	t.Parallel()
-	builtin := dnspool.BuiltinResolvers()
-	require.NotEmpty(t, builtin)
-
 	for _, auto := range []string{"auto", ""} {
-		// "auto" is the shared candidate list (Soar's discovery candidates, then the built-in
-		// resolvers), each turned into a UDP resolver in order, keeping whether it is automatic
-		// and its tier.
-		entries := []string{auto, "4.4.4.4:53"}
-		candidates := dnspool.Expand(entries)
-		resolvers, err := getConfigResolvers(option.DnsttOptions{Resolvers: entries})
+		candidates, err := getConfigResolvers(option.DnsttOptions{Resolvers: []string{auto, "4.4.4.4:53"}})
 		require.NoError(t, err)
-		require.Len(t, resolvers, len(candidates))
-		// the discovery candidates keep their order; the built-in ones come in map order
-		wantTier := map[string]int{}
-		for _, c := range candidates[:len(candidates)-1] {
-			wantTier[c.Address] = c.Tier
+		require.Greater(t, len(candidates), 10000)
+		require.True(t, candidates[0].Auto)
+		require.Equal(t, dnspool.Candidate{Address: "4.4.4.4:53"}, candidates[len(candidates)-1])
+	}
+}
+
+// The test query looks like the tunnel's own longest one, in both wire formats.
+func TestH_DnsttPollQuery(t *testing.T) {
+	t.Parallel()
+	for _, compat := range []bool{false, true} {
+		options := validOptions()
+		options.DnsttCompat, options.RecordType = compat, "cname"
+		query, err := pollQuery(options)
+		require.NoError(t, err)
+		require.Equal(t, uint16(5), query.Question[0].Qtype)
+		name := strings.TrimSuffix(query.Question[0].Name, ".t.example.com.")
+		limit, idSize := 101, 2
+		if compat {
+			limit, idSize = 253, 8
 		}
-		seen := map[string]bool{}
-		for i, r := range resolvers[:len(resolvers)-1] {
-			require.True(t, r.Candidate.Auto)
-			require.Equal(t, dnstt.ResolverTypeUDP, r.Resolver.ResolverType)
-			require.True(t, strings.HasSuffix(r.Resolver.ResolverAddr, ":53"), r.Resolver.ResolverAddr)
-			require.Equal(t, candidates[i].Tier, r.Candidate.Tier, r.Resolver.ResolverAddr)
-			if r.Candidate.Tier == dnspool.TierDiscovery {
-				require.Equal(t, candidates[i].Address, r.Resolver.ResolverAddr)
-			}
-			tier, known := wantTier[r.Resolver.ResolverAddr]
-			require.True(t, known, r.Resolver.ResolverAddr)
-			require.Equal(t, tier, r.Candidate.Tier, r.Resolver.ResolverAddr)
-			require.False(t, seen[r.Resolver.ResolverAddr], r.Resolver.ResolverAddr)
-			seen[r.Resolver.ResolverAddr] = true
-		}
-		for ip := range builtin {
-			require.True(t, seen[ip+":53"], ip)
-		}
-		last := resolvers[len(resolvers)-1]
-		require.False(t, last.Candidate.Auto)
-		require.Equal(t, "4.4.4.4:53", last.Resolver.ResolverAddr)
+		require.LessOrEqual(t, len(query.Question[0].Name)-1, limit)
+		require.Greater(t, len(query.Question[0].Name), limit-4)
+		payload, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(strings.ReplaceAll(name, ".", "")))
+		require.NoError(t, err)
+		require.Greater(t, int(payload[idSize]), len(payload), "it holds no packet")
 	}
 }
 
@@ -283,14 +265,10 @@ func TestH_DnsttRecordType(t *testing.T) {
 	require.Equal(t, "cname", tServer.RecordType)
 }
 
-// the resolver sockets get the dialer's socket control, so bind_interface and the platform's
-// protect apply to them
+// the resolver sockets VayDNS opens get the dialer's socket control, so bind_interface and the
+// platform's protect apply to them
 func TestH_DnsttResolverSocketControl(t *testing.T) {
 	options := validOptions()
 	options.BindInterface = "lo0"
-	out := newTestOutbound(t, options)
-	require.NotEmpty(t, out.candidateResolvers)
-	for _, resolver := range out.candidateResolvers {
-		require.NotNil(t, resolver.Resolver.DialerControl)
-	}
+	require.NotNil(t, newTestOutbound(t, options).dialerControl)
 }

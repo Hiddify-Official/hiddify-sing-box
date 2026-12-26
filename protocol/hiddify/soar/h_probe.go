@@ -21,7 +21,7 @@ func (h *Outbound) probeTunnel(ctx context.Context, address string) error {
 
 func (h *Outbound) probeRecord(ctx context.Context, address string, aaaa bool) error {
 	query := h.probe.Query(aaaa)
-	return dnspool.TunnelProbe(ctx, h.logger, address, query, func(answer []byte) error {
+	return dnspool.TunnelProbe(ctx, h.logger, address, [][]byte{query}, func(answer []byte) error {
 		return h.probe.Check(query, answer)
 	}, h.options.DialerOptions)
 }
