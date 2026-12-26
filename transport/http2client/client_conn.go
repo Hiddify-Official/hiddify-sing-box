@@ -55,6 +55,7 @@ type clientConn struct {
 	pingPending bool
 
 	silence *mux.HSilence //H: see h_silence.go
+	tunnel  hTunnelWatch  //H: see h_tunnel_ping.go
 }
 
 func newClientConn(conn net.Conn, config Config, closeIdle *atomic.Bool) *clientConn {
@@ -161,6 +162,7 @@ func (cc *clientConn) openStream(request Request, keep bool) (*StreamConn, error
 		cc.rotateAt = time.Now().Add(cc.config.ConnectionRotationInterval)
 	}
 	request.hAlone = len(cc.streams) == 0 //H
+	stream.tunnel = request.HTunnel       //H
 	cc.streams[stream.id] = stream
 	stream.hOpened() //H
 	cc.hWakePing()   //H

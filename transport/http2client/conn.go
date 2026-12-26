@@ -50,6 +50,7 @@ type StreamConn struct {
 	writeDeadline pipe.Deadline
 
 	silence *mux.HSilenceStream //H: see h_silence.go
+	tunnel  bool                //H: see h_tunnel_ping.go
 }
 
 func (s *StreamConn) WaitResponse(ctx context.Context) error {
@@ -195,6 +196,9 @@ func (s *StreamConn) Write(p []byte) (int, error) {
 	default:
 	}
 	s.silence.Asked() //H
+	if s.tunnel {     //H
+		cc.hTunnelSent() //H
+	} //H
 	s.pending = p
 	s.scheduleWrite()
 	cc.access.Unlock()

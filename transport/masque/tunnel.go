@@ -140,7 +140,7 @@ func (e *Tunnel) maintainTunnel() {
 			if err != nil {
 				return
 			}
-			conn.stall.sent()                                     //H
+			conn.sent()                                           //H
 			conn.path.fit(buf[1 : 1+n])                           //H
 			icmp, err := conn.ipConn.WritePacketBuffer(buf, 1, n) //H: sent from buf
 			if err != nil {
@@ -174,7 +174,7 @@ func (e *Tunnel) maintainTunnel() {
 				} //H
 				continue
 			}
-			if conn.stall.received(packet) { //H: the answer to a query of the stall watch
+			if conn.received(packet) { //H: the answer to a query of the stall watch
 				continue //H
 			} //H
 			if err := e.tunnelDevice.WritePacket(packet); err != nil {

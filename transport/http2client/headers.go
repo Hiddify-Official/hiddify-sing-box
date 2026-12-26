@@ -23,6 +23,7 @@ type Request struct {
 	Header           Header
 	ResponseDeadline time.Time
 	hAlone           bool //H: no other stream is open
+	HTunnel          bool //H: it carries all of a tunnel, see h_tunnel_ping.go
 }
 
 type StatusError int

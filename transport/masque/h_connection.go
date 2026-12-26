@@ -57,6 +57,7 @@ func (e *Tunnel) runAttempt(attempt *connectAttempt) {
 		conn, err := e.connect(attempt.ctx)
 		if err == nil {
 			conn.cancel = attempt.cancel
+			e.watchHTTP2(conn)
 			if !e.adopt(attempt, conn) {
 				conn.close()
 				return

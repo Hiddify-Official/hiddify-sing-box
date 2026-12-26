@@ -163,6 +163,7 @@ func (c *Client) openTunnelHTTP2(ctx context.Context, request *ClientTunnelReque
 	httpRequest := http2client.Request{
 		Method:    http.MethodConnect,
 		Authority: c.authority(),
+		HTunnel:   true, //H: a cut connection is noticed
 	}
 	if request.http2PlainConnect {
 		httpRequest.Authority = parseAuthority(httpRequest.Authority, 443).String()

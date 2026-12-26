@@ -21,7 +21,6 @@ import (
 	N "github.com/sagernet/sing/common/network"
 	aTLS "github.com/sagernet/sing/common/tls"
 	"github.com/yosida95/uritemplate/v3"
-	"golang.org/x/net/http2"
 )
 
 type (
@@ -174,8 +173,8 @@ func newHTTP2Client(dialer N.Dialer, baseTLSConfig aTLS.Config, endpoint *net.TC
 		return tlsConn, nil
 	}
 	return &http.Client{
-		Transport: &http2Transport{conns: conns, RoundTripper: &http2.Transport{ //H
-			DialTLSContext: func(ctx context.Context, network, _ string, _ *tls.Config) (net.Conn, error) {
+		Transport: &http2Transport{conns: conns, RoundTripper: &http2Request{ //H
+			dial: func(ctx context.Context) (net.Conn, error) { //H
 				conn, err := dialTLS(ctx, tlsConfig)
 				var rejection *tls.ECHRejectionError
 				if errors.As(err, &rejection) {

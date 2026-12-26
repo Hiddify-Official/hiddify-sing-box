@@ -61,6 +61,7 @@ func (cc *clientConn) receive(frame http2.Frame) error {
 		return cc.err
 	}
 	cc.silence.Heard() //H
+	cc.hTunnelHeard()  //H
 	if cc.pingTimer != nil && !cc.pingPending {
 		cc.pingTimer.Reset(cc.config.SendPingTimeout)
 	}
