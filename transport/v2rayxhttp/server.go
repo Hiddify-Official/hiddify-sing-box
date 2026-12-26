@@ -68,7 +68,7 @@ func NewServer(ctx context.Context, logger logger.ContextLogger, options option.
 		server.httpServer = &http.Server{
 			Handler:           server,
 			ReadHeaderTimeout: time.Second * 4,
-			MaxHeaderBytes:    8192,
+			MaxHeaderBytes:    hMaxHeaderBytes(&options), //H
 			Protocols:         protocols,
 			HTTP2:             h2window.ServerConfig(options.H2Params.Build()), //H
 			BaseContext: func(net.Listener) context.Context {
@@ -83,7 +83,8 @@ func NewServer(ctx context.Context, logger logger.ContextLogger, options option.
 			DisablePathMTUDiscovery: !C.IsLinux && !C.IsWindows,
 		}
 		server.http3Server = &http3.Server{
-			Handler: server,
+			Handler:        server,
+			MaxHeaderBytes: max(http.DefaultMaxHeaderBytes, hMaxHeaderBytes(&options)), //H
 			ConnContext: func(ctx context.Context, conn *quic.Conn) context.Context { //H
 				quicbbr.Use(conn) //H
 				return ctx        //H
