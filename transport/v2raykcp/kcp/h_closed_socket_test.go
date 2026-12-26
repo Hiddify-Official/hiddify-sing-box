@@ -28,7 +28,7 @@ func TestH_ClosedSocketEndsTheSession(t *testing.T) {
 	conn := NewConnection(ConnMetadata{}, socket, socket, &Config{
 		Mtu: 1350, Tti: 10, UplinkCapacity: 50, DownlinkCapacity: 50, CwndMultiplier: 1, MaxSendingWindow: 2 << 20,
 	})
-	if _, err := conn.Write(make([]byte, 1<<20)); err != nil {
+	if _, err := conn.Write(make([]byte, 512<<10)); err != nil {
 		t.Fatal(err)
 	}
 	socket.Close()

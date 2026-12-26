@@ -6,7 +6,7 @@ import (
 	"github.com/sagernet/sing/common"
 )
 
-// With little memory many uploads share one budget, each can always send something, and all is given back.
+// Many uploads share one budget, each can always send something, and all is given back.
 func TestH_SendBudget(t *testing.T) {
 	previous := common.LowMemory
 	t.Cleanup(func() { common.SetLowMemory(previous) })
@@ -34,10 +34,9 @@ func TestH_SendBudget(t *testing.T) {
 		}
 		return
 	}
-	if total, least := fill(true); total > sendBudget+20*sendWindowLeast*2048 || least < sendWindowLeast {
-		t.Fatal(total, " bytes wait, the smallest window has ", least)
-	}
-	if total, _ := fill(false); total < 20*(2<<20) {
-		t.Fatal("only ", total, " bytes wait where there is memory")
+	for lowMemory, budget := range map[bool]int64{true: sendBudgetSmall, false: sendBudget} {
+		if total, least := fill(lowMemory); total < budget || total > budget+20*sendWindowLeast*2048 || least < sendWindowLeast {
+			t.Fatal(total, " bytes wait, the smallest window has ", least)
+		}
 	}
 }

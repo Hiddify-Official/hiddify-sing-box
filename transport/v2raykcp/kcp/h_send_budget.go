@@ -7,10 +7,12 @@ import (
 )
 
 // Each connection keeps up to max_sending_window (2 MiB) that is sent and not acknowledged yet. mKCP has no congestion
-// control, so an upload fills it at once, and a few uploads ended the VPN of an iPhone, which has 50 MB for everything.
-// With little memory the connections share sendBudget; sendWindowLeast segments each keeps in any case, so that none stops.
+// control, so an upload fills it at once: with twenty of them that was 60 MB, and a few ended the VPN of an iPhone, which
+// has 50 MB for everything. So the connections share one budget, of sendBudgetSmall where memory is short.
+// sendWindowLeast segments each keeps in any case, so that none stops.
 const (
-	sendBudget      = 5 << 20
+	sendBudget      = 8 << 20
+	sendBudgetSmall = 5 << 20
 	sendWindowLeast = 48
 )
 
@@ -20,5 +22,9 @@ func held(segment *DataSegment) int64 { return int64(segment.payload.Cap()) }
 
 // mayWait reports whether a connection whose window has length segments may add one.
 func mayWait(length uint32) bool {
-	return !common.LowMemory || length < sendWindowLeast || waiting.Load() < sendBudget
+	budget := int64(sendBudget)
+	if common.LowMemory {
+		budget = sendBudgetSmall
+	}
+	return length < sendWindowLeast || waiting.Load() < budget
 }

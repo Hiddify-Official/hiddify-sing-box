@@ -21,9 +21,17 @@ func (c *Config) GetSendingInFlightSize() uint32 {
 	return size
 }
 
+// GetSendingBufferSize is how many segments may wait for their acknowledgement.
+//
+// Hiddify: MaxSendingWindow counts the memory they take: a segment has a buffer of 1 KiB at least, and with the small
+// MTU of xdns the window of 2 MiB held 16 MiB. And it is no more than twice what may be on the way, unless that is
+// less than smallSending: the rest only waited here instead of in the app.
 func (c *Config) GetSendingBufferSize() uint32 {
-	return c.MaxSendingWindow / c.Mtu
+	size := c.MaxSendingWindow / max(c.Mtu, 1024)
+	return min(size, max(2*c.GetSendingInFlightSize()*max(c.CwndMultiplier, 1), smallSending))
 }
+
+const smallSending = 256
 
 func (c *Config) GetReceivingInFlightSize() uint32 {
 	size := c.DownlinkCapacity * 1024 * 1024 / c.Mtu / (1000 / c.Tti)
