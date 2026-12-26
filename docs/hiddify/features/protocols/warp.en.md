@@ -37,6 +37,11 @@ Limits: noise does not help against a filter that blocks all UDP, or all traffic
 Cloudflare's WARP ranges. The traffic is still WireGuard after the noise, so a filter that
 checks the whole flow can still find it.
 
+On a line that cuts every connection to WARP off after some 100 KB, a WireGuard or AmneziaWG session moves between many of WARP's
+addresses while it is in use, when the `scanner` is on. It finds them with small questions through the tunnel, a few hundred a second
+during a fast transfer, each of them an entry in the router for some seconds. MASQUE over HTTP/3 needs none of this, so `auto`
+prefers it.
+
 ## How it works
 
 **Devices.** WARP needs a device registered with Cloudflare for each tunnel: a WireGuard one, an

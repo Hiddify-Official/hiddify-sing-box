@@ -64,11 +64,16 @@ func checkData(ctx context.Context, inner adapter.Outbound) error {
 	if err := checkDownload(ctx, inner); err != nil {
 		return err
 	}
-	return outlasts(ctx, inner)
+	return outlasts(ctx, inner, dataCheckPause)
 }
 
+// cutError is a tunnel that carried data and then stopped.
+type cutError struct{ error }
+
+func (e *cutError) Unwrap() error { return e.error }
+
 // outlasts sends dataCheckPackets small packets through inner, and then wants a connection to one of the targets.
-func outlasts(ctx context.Context, inner adapter.Outbound) error {
+func outlasts(ctx context.Context, inner adapter.Outbound, pause time.Duration) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	packets, err := inner.DialContext(ctx, N.NetworkUDP, M.SocksaddrFromNetIP(dataCheckNobody))
@@ -77,7 +82,7 @@ func outlasts(ctx context.Context, inner adapter.Outbound) error {
 	}
 	defer packets.Close()
 	_ = packets.SetWriteDeadline(time.Now().Add(dataCheckIdle))
-	ticker := time.NewTicker(dataCheckPause)
+	ticker := time.NewTicker(pause)
 	defer ticker.Stop()
 	for range dataCheckPackets {
 		_, _ = packets.Write(make([]byte, 32))
@@ -102,7 +107,7 @@ func outlasts(ctx context.Context, inner adapter.Outbound) error {
 	case <-accepted:
 		return nil
 	case <-time.After(dataCheckStall):
-		return E.New("it was cut off within ", dataCheckPackets, " packets")
+		return &cutError{E.New("it was cut off within ", dataCheckPackets, " packets")}
 	}
 }
 
@@ -162,7 +167,7 @@ func checkDownload(ctx context.Context, inner adapter.Outbound) error {
 			case last == 0:
 				return E.New("nothing came through it in ", dataCheckIdle)
 			case downloading.Load():
-				return E.New("a download through it stalled after ", received.Load(), " bytes")
+				return &cutError{E.New("a download through it stalled after ", received.Load(), " bytes")}
 			default: // the server of the download does not answer, the others do
 				return nil
 			}
@@ -294,7 +299,7 @@ func (w *WARPEndpoint) confirmEndpoint(session *warpSession, mode string) {
 		if inner == nil {
 			return
 		}
-		err := checkData(session.ctx, inner)
+		err := w.checkInner(session.ctx, inner)
 		if err == nil {
 			w.withoutData.clear()
 		}
@@ -303,6 +308,9 @@ func (w *WARPEndpoint) confirmEndpoint(session *warpSession, mode string) {
 		}
 		if inner != w.currentEndpoint() {
 			continue // replaced meanwhile
+		}
+		if w.startRoaming(session, err) {
+			continue
 		}
 		if !w.leaveEndpoint(session, err) {
 			return
@@ -391,7 +399,7 @@ func (c *cutOff) check(ctx context.Context, w *WARPEndpoint) error {
 	if !known || !silent || w.blameless() {
 		return nil
 	}
-	err := checkData(ctx, inner)
+	err := w.checkInner(ctx, inner)
 	if ctx.Err() != nil || w.blameless() {
 		return nil
 	}

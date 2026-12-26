@@ -14,6 +14,7 @@ import (
 	"github.com/sagernet/sing-box/common/dialer"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/hiddify/edgescan"
+	"github.com/sagernet/sing-box/hiddify/portroam"
 	"github.com/sagernet/sing-box/hiddify/rating"
 	"github.com/sagernet/sing-box/hiddify/warpscan"
 	"github.com/sagernet/sing-box/log"
@@ -214,10 +215,11 @@ func (w *WARPEndpoint) newInner(config *C.WARPConfig, peerAddr string, peerPort 
 	)
 	mode := w.activeMode()                   // read once: auto mode may choose another tunnel meanwhile, and the options are the tunnel's
 	options := w.peerOptions(mode, peerAddr) // with the noise the scanner found, and the plan of the profile's peer
+	ctx, roamer := w.roamContext()
 	if mode == modeAWG {
-		inner, err = createWARPAwgEndpoint(w.ctx, w.router, w.logger, w.tag, options, config, peerAddr, peerPort, config.Peers[0].PublicKey)
+		inner, err = createWARPAwgEndpoint(ctx, w.router, w.logger, w.tag, options, config, peerAddr, peerPort, config.Peers[0].PublicKey)
 	} else {
-		inner, err = createWARPWireGuardEndpoint(w.ctx, w.router, w.logger, w.tag, options, config, peerAddr, peerPort, config.Peers[0].PublicKey)
+		inner, err = createWARPWireGuardEndpoint(ctx, w.router, w.logger, w.tag, options, config, peerAddr, peerPort, config.Peers[0].PublicKey)
 	}
 	if err != nil {
 		return nil, err
@@ -227,6 +229,11 @@ func (w *WARPEndpoint) newInner(config *C.WARPConfig, peerAddr string, peerPort 
 	if err = adapter.StartLate(w.scope, "endpoint/"+inner.Type()+"["+w.tag+"]", inner); err != nil {
 		return nil, E.Cause(err, "start WARP endpoint")
 	}
+	if roamer != nil {
+		roamer.SetProbe(portroam.DNSProbe(w.ctx, inner, roamProbeServer))
+		w.logger.InfoContext(w.ctx, "WARP: the line cuts connections off after a while: the session moves between WARP's addresses")
+	}
+	w.roamer.Store(roamer)
 	return inner, nil
 }
 

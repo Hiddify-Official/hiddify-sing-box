@@ -15,6 +15,7 @@ import (
 	"github.com/sagernet/sing-box/adapter/endpoint"
 	"github.com/sagernet/sing-box/common/cloudflare"
 	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/hiddify/portroam" //H
 	"github.com/sagernet/sing-box/hiddify/warpscan"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
@@ -64,23 +65,24 @@ type WARPEndpoint struct {
 
 	waitingDetour atomic.Pointer[string] // H: the detour a start waits for, see h_detour_wait.go
 
-	mode          string        // H: the tunnel, see h_mode.go
-	active        atomic.Value  // H: in auto mode, the tunnel chosen
-	selecting     atomic.Bool   // H: auto mode races the tunnels
-	raceNext      atomic.Bool   // H: auto mode races at the next start, without the last tunnel (see h_last_way.go)
-	profiles      *warpProfiles // H: the devices, see h_profiles.go
-	profile       *warpProfile  // H: the device in use, guarded by mtx
-	recreated     sync.Map      // H: kinds registered anew for profile.recreate
-	sessionAccess sync.Mutex    // H
-	current       *warpSession  // H: the current start
-	candidate     bool          // H: a new tunnel next to the one in use, see h_switch.go
-	discarded     atomic.Bool   // H: the candidate is not used
-	linkRefused   atomic.Bool   // H: Cloudflare refused masque.device, see h_link_device.go
-	starting      atomic.Bool   // H: a start is on its way to the tunnel, see Status
-	unconfirmed   atomic.Bool   // H: no data came through the tunnel yet, see h_data_check.go
-	fruitless     atomic.Int32  // H: how often auto mode started over in a row
-	withoutData   withoutData   // H: see h_data_check.go
-	registerWith  hRegister     // H: tests: instead of the WARP API
+	mode          string                          // H: the tunnel, see h_mode.go
+	active        atomic.Value                    // H: in auto mode, the tunnel chosen
+	selecting     atomic.Bool                     // H: auto mode races the tunnels
+	raceNext      atomic.Bool                     // H: auto mode races at the next start, without the last tunnel (see h_last_way.go)
+	profiles      *warpProfiles                   // H: the devices, see h_profiles.go
+	profile       *warpProfile                    // H: the device in use, guarded by mtx
+	recreated     sync.Map                        // H: kinds registered anew for profile.recreate
+	sessionAccess sync.Mutex                      // H
+	current       *warpSession                    // H: the current start
+	candidate     bool                            // H: a new tunnel next to the one in use, see h_switch.go
+	discarded     atomic.Bool                     // H: the candidate is not used
+	linkRefused   atomic.Bool                     // H: Cloudflare refused masque.device, see h_link_device.go
+	starting      atomic.Bool                     // H: a start is on its way to the tunnel, see Status
+	unconfirmed   atomic.Bool                     // H: no data came through the tunnel yet, see h_data_check.go
+	fruitless     atomic.Int32                    // H: how often auto mode started over in a row
+	withoutData   withoutData                     // H: see h_data_check.go
+	roamer        atomic.Pointer[portroam.Roamer] // H: of the inner endpoint, nil when it stays on one port, see h_roam.go
+	registerWith  hRegister                       // H: tests: instead of the WARP API
 
 	peerPlan  *peerPlan                                         // H: how the profile's peer is reached, see h_peer_plan.go; guarded by mtx
 	nat64Last atomic.Pointer[netip.Prefix]                      // H: the NAT64 the last tunnel connected through, see h_nat64.go

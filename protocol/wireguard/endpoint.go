@@ -19,6 +19,7 @@ import (
 	"github.com/sagernet/sing-box/hiddify/finalmask"    //H
 	"github.com/sagernet/sing-box/hiddify/peerfallback" //H
 	"github.com/sagernet/sing-box/hiddify/peeruser"     //H
+	"github.com/sagernet/sing-box/hiddify/portroam"     //H
 	"github.com/sagernet/sing-box/hiddify/startwait"    //H
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
@@ -360,9 +361,10 @@ func (w *Endpoint) newLink(wgDevice *wireguard.Device[struct{}]) *udp.Link[struc
 			return w.dnsRouter.Lookup(ctx, domain, w.outboundDialer.(dialer.ResolveDialer).QueryOptions())
 		},
 	}
-	if w.udpDialer == nil {
-		w.detour = newDetourDialer(w.outboundDialer, w.pathChanged)  //H
-		return udp.NewDetourLink(w.ctx, wgDevice, options, w.detour) //H
+	roamer := portroam.FromContext(w.ctx)    //H
+	if w.udpDialer == nil || roamer != nil { //H: a roaming session has many sockets, as a detour's has one
+		w.detour = newDetourDialer(roamer.Dialer(w.outboundDialer), w.pathChanged) //H
+		return udp.NewDetourLink(w.ctx, wgDevice, options, w.detour)               //H
 	}
 	options.Listener = w.udpDialer
 	if w.masks != nil { //H

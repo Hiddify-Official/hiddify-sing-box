@@ -15,6 +15,7 @@ import (
 	"github.com/sagernet/sing-box/common/iponly" //H
 	"github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/hiddify/peeruser"
+	"github.com/sagernet/sing-box/hiddify/portroam" //H
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/transport/awg"
@@ -81,6 +82,7 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
+	dial = portroam.FromContext(ctx).Dialer(dial) //H
 
 	var allowedPrefixBuilder netipx.IPSetBuilder
 	var excludedPrefixBuilder netipx.IPSetBuilder

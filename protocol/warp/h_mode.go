@@ -260,7 +260,7 @@ func (w *WARPEndpoint) confirmAuto(session *warpSession, mode string) {
 	if inner != nil {
 		var err error
 		if mode != modeMASQUE || w.options.MASQUE != nil && w.options.MASQUE.DataCheck != nil && !w.options.MASQUE.DataCheck.Enabled {
-			err = checkData(session.ctx, inner)
+			err = w.checkInner(session.ctx, inner)
 		}
 		if ended(session.done) {
 			return
