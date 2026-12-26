@@ -1,7 +1,6 @@
 package xhttp
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -211,16 +210,7 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessio
 			return E.New("bad status code: ", resp.Status) //H
 		} //H
 	} else {
-		// stringify the entire HTTP/1.1 request so it can be
-		// safely retried. if instead req.Write is called multiple
-		// times, the body is already drained after the first
-		// request
-		requestBuff := new(bytes.Buffer)
-		// H: without the trace, which told of a request sent when it was only in the buffer
-		if err := req.WithContext(context.Background()).Write(requestBuff); err != nil { //H: a header the config got wrong was a panic
-			return err //H
-		} //H
-		return c.hPostHTTP1(ctx, requestBuff.Bytes()) //H: h_upload_conn.go
+		return c.hPostHTTP1(ctx, req) //H: h_upload_conn.go, which can send it again on another connection
 	}
 	return nil
 }

@@ -125,20 +125,20 @@ func (c *hUploadConn) unanswered() (size int) {
 }
 
 // post writes one upload, which has its place in the window. Its answer comes over the channel.
-func (c *hUploadConn) post(request []byte) (<-chan error, error) {
+func (c *hUploadConn) post(request *hUploadRequest) (<-chan error, error) {
 	answer := make(chan error, 1)
 	c.access.Lock()
 	if c.err != nil {
 		c.access.Unlock()
-		c.pool.release(len(request))
+		c.pool.release(request.size)
 		return nil, c.err
 	}
 	if len(c.waiting) == 0 {
 		c.asked = hSilenceNow()
 	}
-	c.waiting = append(c.waiting, hSentUpload{answer, len(request)})
+	c.waiting = append(c.waiting, hSentUpload{answer, request.size})
 	c.access.Unlock()
-	if _, err := c.Conn.Write(request); err != nil {
+	if err := request.writeTo(c.Conn); err != nil {
 		c.fail(err)
 		return nil, err
 	}
@@ -312,15 +312,84 @@ func (p *hUploadConns) put(conn *hUploadConn) {
 	p.conns = append(slices.DeleteFunc(p.conns, (*hUploadConn).failed), conn)
 }
 
-// hPostHTTP1 sends one upload, written out in full, and waits for its answer.
+// hUploadRequest is one upload over HTTP/1.1, which can be written again on another connection.
+//
+// It was written out in full before, into a buffer that grew to the size: the data was in memory
+// twice, and as much again was left for the garbage collector. Now it goes from the buffers it came in.
+type hUploadRequest struct {
+	*http.Request
+	data net.Buffers
+	size int // what it takes of the pool's window
+}
+
+func hNewUploadRequest(request *http.Request) (*hUploadRequest, error) {
+	// without the trace, which would tell of a request sent before it is
+	r := &hUploadRequest{Request: request.WithContext(context.Background()), size: int(request.ContentLength)}
+	for name, values := range request.Header { // the data may be in there
+		for _, value := range values {
+			r.size += len(name) + len(value)
+		}
+	}
+	switch body := request.Body.(type) {
+	case nil:
+	case *hUploadBody:
+		r.data = body.pieces()
+	default:
+		data, err := io.ReadAll(body)
+		if err != nil {
+			return nil, err
+		}
+		r.data = net.Buffers{data}
+	}
+	var length int64
+	for _, piece := range r.data {
+		length += int64(len(piece))
+	}
+	if length != request.ContentLength { // it would break the connection for the uploads after it
+		return nil, E.New("ContentLength is ", request.ContentLength, " with ", length, " bytes of data")
+	}
+	return r, nil
+}
+
+// close gives the data back. Nothing may write the request any more.
+func (r *hUploadRequest) close() {
+	if body := r.Request.Body; body != nil {
+		body.Close()
+	}
+}
+
+var hUploadWriters = sync.Pool{New: func() any { return bufio.NewWriterSize(nil, 32<<10) }}
+
+func (r *hUploadRequest) writeTo(conn net.Conn) error {
+	request := *r.Request
+	if request.Body != nil {
+		data := slices.Clone(r.data) // reading takes the pieces out
+		request.Body = io.NopCloser(&data)
+	}
+	writer := hUploadWriters.Get().(*bufio.Writer)
+	defer hUploadWriters.Put(writer)
+	defer writer.Reset(nil)
+	writer.Reset(struct{ io.Writer }{conn}) // one write for a small upload, whatever conn can do
+	if err := request.Write(writer); err != nil {
+		return err
+	}
+	return writer.Flush()
+}
+
+// hPostHTTP1 sends one upload and waits for its answer.
 //
 // When a connection that was used before ends without an answer, the upload is sent again on another
 // one: the server throws away what it has already, by the sequence number.
-func (c *DefaultDialerClient) hPostHTTP1(ctx context.Context, request []byte) error {
+func (c *DefaultDialerClient) hPostHTTP1(ctx context.Context, req *http.Request) error {
+	request, err := hNewUploadRequest(req)
+	if err != nil {
+		return err
+	}
+	defer request.close()
 	trace := httptrace.ContextClientTrace(ctx)
 	for {
 		hGotConn(ctx)
-		c.hUploads.reserve(len(request)) // post or its answer gives it back
+		c.hUploads.reserve(request.size) // post or its answer gives it back
 		conn := c.hTakeWarm(ctx)         // the connection dialled ahead, if there is one
 		if conn != nil && !c.hUploads.isAlive(conn) {
 			conn.retire()
@@ -333,7 +402,7 @@ func (c *DefaultDialerClient) hPostHTTP1(ctx context.Context, request []byte) er
 		if isNew {
 			newConn, err := c.dialUploadConn(context.WithoutCancel(ctx))
 			if err != nil {
-				c.hUploads.release(len(request))
+				c.hUploads.release(request.size)
 				return err
 			}
 			conn = hNewUploadConn(newConn, &c.hUploads)

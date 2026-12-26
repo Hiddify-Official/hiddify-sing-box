@@ -2,6 +2,7 @@ package xhttp
 
 import (
 	"io"
+	"net"
 	"sync"
 
 	"github.com/sagernet/sing-box/common/xray/buf"
@@ -18,6 +19,18 @@ type hUploadBody struct {
 
 func hNewUploadBody(content buf.MultiBuffer) io.ReadCloser {
 	return &hUploadBody{content: buf.MultiBufferContainer{MultiBuffer: content}}
+}
+
+// pieces is the data, which stays valid until Close.
+func (b *hUploadBody) pieces() (pieces net.Buffers) {
+	b.access.Lock()
+	defer b.access.Unlock()
+	for _, piece := range b.content.MultiBuffer {
+		if !piece.IsEmpty() {
+			pieces = append(pieces, piece.Bytes())
+		}
+	}
+	return pieces
 }
 
 func (b *hUploadBody) Read(p []byte) (int, error) {
