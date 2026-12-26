@@ -34,6 +34,9 @@ type SmartPoolOptions struct {
 	// next port is used (default 10; -1: one port for all): networks that filter DNS by flow, as in
 	// Iran, silence a flow after 15 or more. Soar's own paths follow it too.
 	QueriesPerSocket int `json:"queries_per_socket,omitempty"`
+	// MaxQPS is the most queries a second to one resolver (default 500; -1: no limit). Google's
+	// public resolvers ignore a client that asks more for a quarter of an hour.
+	MaxQPS int `json:"max_qps,omitempty"`
 	// Discovery steers how the outbound finds working resolvers among its candidates; nil keeps
 	// every default.
 	Discovery *ResolverDiscoveryOptions `json:"discovery,omitempty"`

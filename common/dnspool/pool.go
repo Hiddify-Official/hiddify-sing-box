@@ -39,6 +39,8 @@ type PoolOptions struct {
 	FailFast bool
 	// QueriesPerSocket is how many queries go to a resolver from one local port (portrotate.New).
 	QueriesPerSocket int
+	// MaxQPS is the most queries a second to one resolver (defaultMaxQPS; below 0 none).
+	MaxQPS int
 	// FixedAttemptTimeout keeps each try at PerAttempt instead of the adaptive timeout
 	// (multidns.Options.DisableAdaptiveTimeout: the mean latency plus four deviations, from
 	// 300 ms). A tunnel whose server holds an idle query before answering (Soar's held polls)
@@ -61,8 +63,14 @@ func PoolOptionsFrom(options *option.SmartPoolOptions) PoolOptions {
 		Duplicate:     options.Duplicate,
 
 		QueriesPerSocket: options.QueriesPerSocket,
+		MaxQPS:           options.MaxQPS,
 	}
 }
+
+// defaultMaxQPS is the most queries a second one resolver gets. Google's public resolvers stop
+// answering a client's queries for the tunnel's domain, all of them for a quarter of an hour, when
+// it asks much more.
+const defaultMaxQPS = 500
 
 func managerOptions(logger log.ContextLogger, tag string, options PoolOptions) multidns.Options {
 	return multidns.Options{
@@ -74,9 +82,20 @@ func managerOptions(logger log.ContextLogger, tag string, options PoolOptions) m
 		PacingMaxWait:          pacingMaxWait(options.FailFast),
 		Duplicate:              options.Duplicate,
 		DisableAdaptiveTimeout: options.FixedAttemptTimeout,
+		MaxQPS:                 maxQPS(options.MaxQPS),
 		TunnelAnswers:          true, // every tunnel's server answers with a record
 		Logger:                 NewLoggerAdapter(logger, tag),
 	}
+}
+
+func maxQPS(option int) int {
+	switch {
+	case option < 0:
+		return 0
+	case option == 0:
+		return defaultMaxQPS
+	}
+	return option
 }
 
 // pacingMaxWait is multidns' wait for capacity: its default (none in the release in use), or none.

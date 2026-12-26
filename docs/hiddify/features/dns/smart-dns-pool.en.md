@@ -155,6 +155,7 @@ throttled or blocked, by spreading the load and leaving out the ones that stop w
 | `down_after` | int | `8` | Timeouts or network errors in a row before a resolver is down. |
 | `duplicate` | int | `1`; masterdns: its `packet_duplication`, else `3` | How many times each query may be sent, copies included; the pool sends as many as carry data. The copies go only to resolvers without a rate limit, and every answer reaches the tunnel. |
 | `queries_per_socket` | int | `10` | How many queries go to a resolver over UDP from one local port before the next port is used; `-1`: one port for all. Soar's own paths follow it too. |
+| `max_qps` | int | `500` | The most queries a second to one resolver; `-1`: no limit. Google's public resolvers ignore a client's queries for a domain for a quarter of an hour when it asks 1500 a second. |
 | `discovery` | object | | How "auto" resolvers are found, the same for DNSTT, MasterDNS and Soar: `country` (ISO code of the device's network; hiddify-core fills it from the app's region), `sample_ranges` (addresses of the country's ranges to try last, default 0), `want` (working resolvers to keep: 10 for the pool, 16 for Soar's client), `concurrency` (tests at once: 100 for the pool, 16 for Soar's client), `pace` (least gap between two tests: none for the pool, `20ms` for Soar's client). |
 
 The resolvers themselves are the outbound's `resolvers`: `host:port` or `host` for UDP,
