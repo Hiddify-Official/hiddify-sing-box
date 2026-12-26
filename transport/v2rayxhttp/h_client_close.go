@@ -23,6 +23,7 @@ type hClientState struct {
 	conns    map[*hConn]struct{}   // the TCP connections it dialled and has not closed
 	warm     atomic.Pointer[hWarm] // an upload connection being dialled ahead
 	hUploads hUploadConns          // the upload connections over HTTP/1.1
+	silence  hSilence              // of the connection over HTTP/2 or HTTP/3
 }
 
 // hConn is a connection a client dialled; the client forgets it when it is closed.
@@ -30,6 +31,14 @@ type hConn struct {
 	net.Conn
 	owner *DefaultDialerClient
 	once  sync.Once
+}
+
+func (c *hConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if n > 0 {
+		c.owner.silence.received()
+	}
+	return n, err
 }
 
 func (c *hConn) Close() error {

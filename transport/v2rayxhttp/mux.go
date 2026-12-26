@@ -104,6 +104,7 @@ func (m *XmuxManager) GetXmuxClient(ctx context.Context) *XmuxClient {
 }
 
 func (m *XmuxManager) getXmuxClient() *XmuxClient {
+	m.hTakeOutSilent() //H
 	for i := 0; i < len(m.xmuxClients); {
 		xmuxClient := m.xmuxClients[i]
 		if xmuxClient.XmuxConn.IsClosed() ||

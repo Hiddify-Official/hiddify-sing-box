@@ -136,6 +136,7 @@ func TestH_XHTTPServerDefaultALPN(t *testing.T) {
 		conn, err := gotls.Dial("tcp", addr.String(), &gotls.Config{InsecureSkipVerify: true, NextProtos: testCase.client})
 		require.NoError(t, err)
 		require.Equal(t, testCase.negotiated, conn.ConnectionState().NegotiatedProtocol)
+		time.Sleep(30 * time.Millisecond) // the server's side of the handshake ends, see hSettle
 		conn.Close()
 	}
 }

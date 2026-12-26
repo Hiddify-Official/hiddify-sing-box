@@ -370,6 +370,7 @@ func getBaseRequestURL(options *option.V2RayXHTTPBaseOptions, dest M.Socksaddr, 
 func createHTTPClient(dest M.Socksaddr, dialer N.Dialer, options *option.V2RayXHTTPBaseOptions, tlsConfig tls.Config) DialerClient {
 	httpVersion := decideHTTPVersion(tlsConfig)
 	var trackConn func(net.Conn) net.Conn //H: set below, once the client exists
+	var silence *hSilence                 //H: the same
 	dialContext := func(ctxInner context.Context) (net.Conn, error) {
 		conn, err := dialer.DialContext(adapter.ContextForMultiplexSession(ctxInner), "tcp", dest) //H: a selector in the detour ends it
 		if err != nil {
@@ -418,7 +419,8 @@ func createHTTPClient(dest M.Socksaddr, dialer N.Dialer, options *option.V2RayXH
 					udpConn.Close()  //H
 					return nil, dErr //H
 				} //H
-				quicbbr.Use(quicConn) //H
+				quicbbr.Use(quicConn)        //H
+				silence.quic.Store(quicConn) //H
 				// quic-go does not close a socket it was given: it stayed open after the connection ended
 				context.AfterFunc(quicConn.Context(), func() { udpConn.Close() }) //H
 				return quicConn, nil                                              //H
@@ -453,7 +455,9 @@ func createHTTPClient(dest M.Socksaddr, dialer N.Dialer, options *option.V2RayXH
 		httpVersion:    httpVersion,
 		dialUploadConn: dialContext,
 	}
-	trackConn = client.hTrack //H
+	trackConn = client.hTrack         //H
+	silence = &client.silence         //H
+	silence.born.Store(hSilenceNow()) //H
 	return client
 }
 

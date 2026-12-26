@@ -65,6 +65,8 @@ you put a CDN in front of it. Without TLS (or REALITY), the requests are readabl
   the outbound, or a change of network, closes them all at once. With `max_concurrency` 1 every
   proxy connection has an HTTP connection of its own, and these stayed open until
   `h_max_reusable_secs` was over, an HTTP/3 one sending a keepalive every 10 seconds.
+- An HTTP connection that a request got no answer on for 8 seconds, because a filter cut it or a NAT
+  forgot it, takes no new proxy connections: they get a new one. What runs on it goes on.
 - Over HTTP/1.1 the uploads of `packet-up` go on a connection of their own. The client dials it
   while it dials the download's connection, so a new proxy connection starts after the time of
   one TCP and TLS handshake, not two.

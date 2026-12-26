@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptrace"
@@ -33,11 +34,14 @@ type hUploadConn struct {
 	net.Conn
 	access  sync.Mutex
 	waiting []chan error // the uploads without an answer, the oldest first
+	asked   int64        // when the oldest of them became the oldest, see hSilenceNow
+	heard   int64        // when the last answer came, or the connection was made
+	retired bool         // no more uploads go into it: it closes when those under way are answered
 	err     error        // why it takes no more
 }
 
 func hNewUploadConn(conn net.Conn) *hUploadConn {
-	c := &hUploadConn{Conn: conn}
+	c := &hUploadConn{Conn: conn, heard: hSilenceNow()}
 	go c.readAnswers()
 	return c
 }
@@ -53,11 +57,14 @@ func (c *hUploadConn) readAnswers() {
 		_, err = io.Copy(io.Discard, response.Body)
 		response.Body.Close()
 		c.access.Lock()
+		c.heard = hSilenceNow()
+		c.asked = c.heard
 		var answer chan error
 		if len(c.waiting) > 0 {
 			answer = c.waiting[0]
 			c.waiting = c.waiting[1:]
 		}
+		last := c.retired && len(c.waiting) == 0
 		c.access.Unlock()
 		if answer == nil { // such as "408 Request Timeout" before the server closes
 			c.fail(E.New("unexpected answer: ", response.Status))
@@ -68,8 +75,8 @@ func (c *hUploadConn) readAnswers() {
 		} else {
 			answer <- nil
 		}
-		if err != nil || response.Close {
-			c.fail(E.New("the server closed the connection"))
+		if err != nil || response.Close || last {
+			c.fail(E.New("the connection was closed"))
 			return
 		}
 	}
@@ -106,6 +113,9 @@ func (c *hUploadConn) post(request []byte) (<-chan error, error) {
 		c.access.Unlock()
 		return nil, c.err
 	}
+	if len(c.waiting) == 0 {
+		c.asked = hSilenceNow()
+	}
 	c.waiting = append(c.waiting, answer)
 	c.access.Unlock()
 	if _, err := c.Conn.Write(request); err != nil {
@@ -113,6 +123,28 @@ func (c *hUploadConn) post(request []byte) (<-chan error, error) {
 		return nil, err
 	}
 	return answer, nil
+}
+
+// silentSince is when it got the upload that it did not answer in time, 0 when it is fine, and
+// heard when something last came.
+func (c *hUploadConn) silentSince() (since int64, heard int64) {
+	c.access.Lock()
+	defer c.access.Unlock()
+	if len(c.waiting) > 0 && hSilenceNow()-c.asked >= int64(hSilenceTimeout) {
+		return c.asked, c.heard
+	}
+	return 0, c.heard
+}
+
+// retire closes the connection as soon as nothing is under way.
+func (c *hUploadConn) retire() {
+	c.access.Lock()
+	c.retired = true
+	idle := len(c.waiting) == 0
+	c.access.Unlock()
+	if idle {
+		c.fail(E.New("the server does not answer"))
+	}
 }
 
 // hLostUpload is the error of an upload whose connection ended before the answer.
@@ -124,11 +156,22 @@ func (e hLostUpload) Unwrap() error { return e.error }
 type hUploadConns struct {
 	access sync.Mutex
 	conns  []*hUploadConn
+	since  int64 // connections that nothing came from since then are taken for dead
+}
+
+// isAlive is for a connection that was not in the pool.
+func (p *hUploadConns) isAlive(conn *hUploadConn) bool {
+	p.access.Lock()
+	defer p.access.Unlock()
+	p.takeOutSilent()
+	_, heard := conn.silentSince()
+	return heard >= p.since && !conn.failed()
 }
 
 func (p *hUploadConns) take() *hUploadConn {
 	p.access.Lock()
 	defer p.access.Unlock()
+	p.takeOutSilent()
 	for len(p.conns) > 0 {
 		last := len(p.conns) - 1
 		conn := p.conns[last]
@@ -139,6 +182,39 @@ func (p *hUploadConns) take() *hUploadConn {
 		}
 	}
 	return nil
+}
+
+// silentSince is the latest of the connections, and heard the earliest.
+func (p *hUploadConns) silentSince() (since int64, heard int64) {
+	p.access.Lock()
+	defer p.access.Unlock()
+	return p.silentSinceLocked()
+}
+
+func (p *hUploadConns) silentSinceLocked() (since int64, heard int64) {
+	heard = math.MaxInt64
+	for _, conn := range p.conns {
+		connSince, connHeard := conn.silentSince()
+		since, heard = max(since, connSince), min(heard, connHeard)
+	}
+	return since, heard
+}
+
+// takeOutSilent takes out the connections that do not answer any more, and those that nothing came
+// from since: see hTakeOutSilent.
+func (p *hUploadConns) takeOutSilent() {
+	since, _ := p.silentSinceLocked()
+	if since == 0 {
+		return
+	}
+	p.since = since
+	p.conns = slices.DeleteFunc(p.conns, func(conn *hUploadConn) bool {
+		_, heard := conn.silentSince()
+		if heard < since {
+			conn.retire()
+		}
+		return heard < since
+	})
 }
 
 func (p *hUploadConns) put(conn *hUploadConn) {
@@ -158,6 +234,10 @@ func (c *DefaultDialerClient) hPostHTTP1(ctx context.Context, request []byte) er
 	trace := httptrace.ContextClientTrace(ctx)
 	for {
 		conn := c.hTakeWarm(ctx) // the connection dialled ahead, if there is one
+		if conn != nil && !c.hUploads.isAlive(conn) {
+			conn.retire()
+			conn = nil
+		}
 		if conn == nil {
 			conn = c.hUploads.take()
 		}

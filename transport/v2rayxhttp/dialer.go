@@ -55,6 +55,7 @@ func (c *DefaultDialerClient) OpenStream(ctx context.Context, url string, sessio
 		GotConn: func(connInfo httptrace.GotConnInfo) {
 			connAddrs.CompareAndSwap(nil, &[2]net.Addr{connInfo.Conn.RemoteAddr(), connInfo.Conn.LocalAddr()})
 			gotConn.Close()
+			c.silence.request(connInfo) //H
 		},
 	})
 	method := "GET" // stream-down
@@ -206,6 +207,7 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessio
 	ApplyXPaddingToRequest(req, config)
 	ApplyMetaToRequest(c.options, req, sessionId, seqStr)
 	if c.httpVersion != "1.1" {
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: c.silence.request})) //H
 		resp, err := c.client.Do(req)
 		if err != nil {
 			c.closed.Store(true) //H
