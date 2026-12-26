@@ -26,8 +26,8 @@ like random bytes.
 
 Masks that only change sizes and timing (`fragment`, `merge`, `oob`, `mirage`, `noise`) work with any
 server. Masks that change the content (headers, `salamander`, `sudoku`, `xdns`, `xicmp`, `xmc`,
-`mkcp-legacy`, `realm`) need the same mask on the server, which means an Xray server configured
-for it, and so does `proxy-protocol`. `turn` needs only a TURN server: the proxy server sees plain
+`mkcp-legacy`, `realm`) need the same mask on the server, which means an Xray or Hiddify server
+configured for it, and so does `proxy-protocol`. `turn` needs only a TURN server: the proxy server sees plain
 packets from the relay. `udphop` needs a server that listens on every port it hops to. A mask does not help when
 the filter blocks the server's IP address, except two: `xdns` reaches the server through public
 DNS resolvers and `turn` through a relay, so the server's own address is never contacted.
@@ -46,7 +46,10 @@ DNS resolvers and `turn` through a relay, so the server's own address is never c
   `xdns`, `xicmp`, `udphop` and `turn` replace the socket to the server: they must be the last `udp`
   mask. Two do not: the rendezvous request of `realm` and the Yggdrasil login of `xmc` go over the
   system's own network, so they may not work while a TUN takes all traffic.
-- Only the client side is implemented: inbounds do not take `finalmask`.
+- Inbounds take `finalmask` too, with the same JSON as their clients, Hiddify's or Xray's: the `udp`
+  masks go on the socket and the `tcp` masks on each accepted connection. `proxy-protocol` is the
+  inbound's `proxy_protocol` option instead. A WireGuard or AmneziaWG endpoint uses the masks to reach its
+  peers only: with them it does not listen on its `listen_port`.
 - The masks are Xray-core's own code (from Xray-core v26.12.22), except `merge` and `oob`, which
   come from patterniha's Xray-core; their behavior and settings follow Xray's documentation for
   `finalmask`. Xray's inbound-only `filter` mask is not available.

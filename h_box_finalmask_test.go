@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"strconv"
 	"testing"
 	"time"
 
@@ -83,4 +84,44 @@ func TestH_OutboundFinalMaskInvalid(t *testing.T) {
 	require.NoError(t, err)
 	_, err = box.New(box.Options{Context: ctx, Options: options})
 	require.ErrorContains(t, err, "finalmask.tcp[0]")
+}
+
+// An inbound with the tcp masks of its clients. Xray's own clients are in TestH_XrayMaskedClients.
+func TestH_InboundFinalMaskTCP(t *testing.T) {
+	echo := hStartEcho(t)
+	for _, masks := range hServerMasks {
+		if !masks.tcp {
+			continue
+		}
+		t.Run(masks.name, func(t *testing.T) {
+			serverPort, mixedPort := hFreeTCPPort(t), hFreeTCPPort(t)
+			hStartInteropBox(t, `{"log": {"disabled": true}, "outbounds": [{"type": "direct"}],
+				"inbounds": [{"type": "vless", "listen": "127.0.0.1", "listen_port": `+strconv.Itoa(serverPort)+`, "users": [{"uuid": "`+hInteropUUID+`"}], "finalmask": `+masks.config+`}]}`, nil)
+			hStartInteropBox(t, `{"log": {"disabled": true}, "inbounds": [{"type": "mixed", "listen": "127.0.0.1", "listen_port": `+strconv.Itoa(mixedPort)+`}],
+				"outbounds": [{"type": "vless", "server": "127.0.0.1", "server_port": `+strconv.Itoa(serverPort)+`, "uuid": "`+hInteropUUID+`", "finalmask": `+masks.config+`}]}`, nil)
+			hEchoThroughSOCKS(t, mixedPort, echo)
+		})
+	}
+	ctx := include.Context(context.Background())
+	options, err := json.UnmarshalExtendedContext[option.Options](ctx, []byte(`{"log": {"disabled": true}, "outbounds": [{"type": "direct"}],
+		"inbounds": [{"type": "mixed", "listen": "127.0.0.1", "listen_port": `+strconv.Itoa(hFreeTCPPort(t))+`, "finalmask": {"tcp": [{"type": "proxy-protocol"}]}}]}`))
+	require.NoError(t, err)
+	instance, err := box.New(box.Options{Context: ctx, Options: options})
+	require.NoError(t, err)
+	defer instance.Close()
+	require.ErrorContains(t, instance.Start(), "proxy_protocol")
+}
+
+// hServerMasks are masks that both ends need. The same JSON is Xray's.
+var hServerMasks = []struct {
+	name   string
+	tcp    bool
+	config string
+}{
+	{"sudoku", true, `{"tcp": [{"type": "sudoku", "settings": {"password": "secret", "ascii": "prefer_entropy"}}]}`},
+	{"header-custom", true, `{"tcp": [{"type": "header-custom", "settings": {"clients": [[{"packet": [71, 69, 84, 32]}]], "servers": [[{"packet": [72, 84, 84, 80]}]]}}]}`},
+	{"xmc", true, `{"tcp": [{"type": "xmc", "settings": {"hostname": "mc.example.com", "password": "secret", "profiles": [{"username": "TestUser", "uuid": "00112233-4455-6677-8899-aabbccddeeff", "texturesValue": "dGV4dHVyZXM=", "texturesSignature": "c2lnbmF0dXJl"}]}}]}`},
+	{"salamander", false, `{"udp": [{"type": "salamander", "settings": {"password": "secret"}}]}`},
+	{"mkcp-legacy", false, `{"udp": [{"type": "mkcp-legacy", "settings": {"header": "srtp"}}]}`},
+	{"two", false, `{"udp": [{"type": "salamander", "settings": {"password": "secret"}}, {"type": "mkcp-legacy", "settings": {"value": "secret"}}]}`},
 }
