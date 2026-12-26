@@ -40,7 +40,7 @@ func (c *hRecordingConn) Write(b []byte) (int, error) {
 }
 
 // hStartTLSDest serves TLS 1.3 with a self-signed certificate, as the REALITY handshake target.
-func hStartTLSDest(t *testing.T) string {
+func hStartTLSDest(t *testing.T, extensions ...pkix.Extension) string {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
@@ -50,6 +50,8 @@ func hStartTLSDest(t *testing.T) string {
 		DNSNames:     []string{"www.example.com"},
 		NotBefore:    time.Now().Add(-time.Hour),
 		NotAfter:     time.Now().Add(time.Hour),
+
+		ExtraExtensions: extensions,
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	require.NoError(t, err)

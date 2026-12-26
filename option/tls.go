@@ -293,6 +293,7 @@ type InboundRealityOptions struct {
 	PrivateKey        string                         `json:"private_key,omitempty"`
 	ShortID           badoption.Listable[string]     `json:"short_id,omitempty"`
 	MaxTimeDifference badoption.Duration             `json:"max_time_difference,omitempty"`
+	Mldsa65Seed       string                         `json:"mldsa65_seed,omitempty"` //H: Xray's mldsa65Seed
 }
 
 type InboundRealityHandshakeOptions struct {
@@ -347,4 +348,6 @@ type OutboundRealityOptions struct {
 	PublicKey string `json:"public_key,omitempty"`
 	ShortID   string `json:"short_id,omitempty"`
 	KeyShare  string `json:"key_share,omitempty"` //H: "hybrid", "classical", "auto" (classical when hybrid gets no answer, tested once) or "" ("auto" until 2027-03-15, then "hybrid": sunset.RealityClassicalKeyShare)
+
+	Mldsa65Verify string `json:"mldsa65_verify,omitempty"` //H: Xray's mldsa65Verify
 }

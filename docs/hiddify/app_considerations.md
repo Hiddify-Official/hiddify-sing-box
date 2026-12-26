@@ -179,6 +179,9 @@ do about it. Items marked **Required** break or misbehave until they are handled
 - **tls_fragment in the tls block.** The core now moves a `tls_fragment` written inside an
   outbound's `tls` block to the dialer (unless the dialer has its own). hiddify-core's config
   patching that does the same can stay or be removed.
+- **REALITY and ML-DSA-65.** Outbounds have `tls.reality.mldsa65_verify` (`pqv` in Xray's links), inbounds
+  `tls.reality.mldsa65_seed`. A server's page can say that the camouflage site needs certificates of more
+  than 3500 bytes then.
 - **REALITY and fragmentation.** `tls.fragment` and `tls.record_fragment` now work with REALITY.
   hiddify-core skips fragmentation for REALITY nodes; that skip can be removed. The new
   `tls.reality.key_share` (`""`, `hybrid`, `classical`) is available; `classical` is refused by

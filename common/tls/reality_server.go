@@ -110,6 +110,9 @@ func NewRealityServer(ctx context.Context, logger log.ContextLogger, options opt
 	}
 	tlsConfig.PrivateKey = privateKey
 	tlsConfig.MaxTimeDiff = time.Duration(options.Reality.MaxTimeDifference)
+	if err = hRealityMldsa65Seed(&tlsConfig, options.Reality); err != nil { //H
+		return nil, err //H
+	} //H
 
 	tlsConfig.ShortIds = make(map[[8]byte]bool)
 	if len(options.Reality.ShortID) == 0 {

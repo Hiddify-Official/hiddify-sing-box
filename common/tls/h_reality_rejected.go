@@ -13,8 +13,11 @@ import (
 // (#2729).
 var errRealityRejected = E.New("the server did not accept this client and answered as its camouflage site: check the public key, short id and server name of the link, and the device clock")
 
+// errRealityMldsa65: the server has the REALITY key, and no ML-DSA-65 key or another one.
+var errRealityMldsa65 = E.New("reality: the server did not sign with the ML-DSA-65 key of mldsa65_verify")
+
 // hRealityAnswered tells whether the handshake failed after the server answered as the camouflage
 // site, with a certificate valid for the server name or not.
 func hRealityAnswered(err error) bool {
-	return errors.Is(err, errRealityVerificationFailed) || errors.Is(err, errRealityRejected)
+	return errors.Is(err, errRealityVerificationFailed) || errors.Is(err, errRealityRejected) || errors.Is(err, errRealityMldsa65)
 }

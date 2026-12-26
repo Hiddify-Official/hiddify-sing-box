@@ -10,6 +10,7 @@ import (
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/hmac"
+	"crypto/mldsa" //H
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/tls"
@@ -50,6 +51,7 @@ type RealityClientConfig struct {
 	classical bool                 //H: key_share "classical", no X25519MLKEM768
 	auto      *realityKeyShareAuto //H: key_share "auto": classical, tested once, when hybrid handshakes get no answer
 	logger    logger.ContextLogger //H
+	mldsa65   *mldsa.PublicKey     //H: mldsa65_verify, see h_reality_mldsa65.go
 }
 
 func NewRealityClient(ctx context.Context, logger logger.ContextLogger, serverAddress string, options option.OutboundTLSOptions) (Config, error) {
@@ -103,7 +105,11 @@ func newRealityClient(ctx context.Context, logger logger.ContextLogger, serverAd
 	default:
 		return nil, E.New("unknown reality key_share: ", options.Reality.KeyShare, ` (expected "hybrid", "classical" or "auto")`) //H
 	}
-	var config Config = &RealityClientConfig{ctx, uClient.(*UTLSClientConfig), publicKey, shortID, classical, auto, logger} //H
+	mldsa65, err := hRealityMldsa65Verify(options.Reality) //H
+	if err != nil {                                        //H
+		return nil, err //H
+	} //H
+	var config Config = &RealityClientConfig{ctx, uClient.(*UTLSClientConfig), publicKey, shortID, classical, auto, logger, mldsa65} //H
 	if options.KernelRx || options.KernelTx {
 		if !C.IsLinux {
 			return nil, E.New("kTLS is only supported on Linux")
@@ -181,6 +187,7 @@ func (e *RealityClientConfig) clientHandshake(ctx context.Context, conn net.Conn
 		serverName:  e.uClient.ServerName(),
 		rootCAs:     uConfig.RootCAs,
 		currentTime: nowTime,
+		mldsa65:     e.mldsa65, //H
 	}
 	uConfig.InsecureSkipVerify = true
 	uConfig.SessionTicketsDisabled = true
@@ -322,6 +329,7 @@ func (e *RealityClientConfig) Clone() Config {
 		e.classical, //H
 		e.auto,      //H: shared, so the clones learn together
 		e.logger,    //H
+		e.mldsa65,   //H
 	}
 }
 
@@ -332,6 +340,7 @@ type realityVerifier struct {
 	currentTime time.Time
 	authKey     []byte
 	verified    bool
+	mldsa65     *mldsa.PublicKey //H
 }
 
 func (c *realityVerifier) VerifyPeerCertificate(rawCerts [][]byte, verifiedChains [][]*x509.Certificate) error {
@@ -341,6 +350,9 @@ func (c *realityVerifier) VerifyPeerCertificate(rawCerts [][]byte, verifiedChain
 		h := hmac.New(sha512.New, c.authKey)
 		h.Write(pub)
 		if bytes.Equal(h.Sum(nil), certs[0].Signature) {
+			if err := c.verifyMldsa65(h, certs[0]); err != nil { //H
+				return err //H
+			} //H
 			c.verified = true
 			return nil
 		}

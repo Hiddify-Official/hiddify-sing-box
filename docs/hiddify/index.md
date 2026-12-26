@@ -10,7 +10,7 @@ an English and a Persian version.
 - [TLS fragment](features/tls-fragment.en.md): split the ClientHello into small pieces with pauses, so DPI cannot read the server name.
 - [TLS tricks](features/tls-tricks.en.md): a mixed-case server name and a padding extension in the ClientHello.
 - [SNI spoof without root](features/sni-spoof-fake-ttl.en.md): the `fake-ttl` spoof method and finalmask mask send a fake ClientHello with a TTL too small to reach the server, on Linux and Android without root.
-- [REALITY in Hiddify](features/reality-hiddify.en.md): the post-quantum key share, the `key_share` option, and fragmentation on REALITY.
+- [REALITY in Hiddify](features/reality-hiddify.en.md): the post-quantum key share, the `key_share` option, ML-DSA-65 signatures, and fragmentation on REALITY.
 - [PROXY protocol](features/proxy-protocol.en.md): inbounds read the PROXY protocol header and the direct outbound sends it.
 - [Background clock](features/background-clock.en.md): a wrong device clock is corrected from a time server without holding up the start, and the correction is remembered for the next run.
 - [Adaptive processors](features/adaptive-processors.en.md): the core runs on one Go processor while it has little to do and takes more under load, which halves the CPU a QUIC, WireGuard or OpenVPN tunnel uses on macOS.

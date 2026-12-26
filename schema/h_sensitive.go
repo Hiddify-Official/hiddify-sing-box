@@ -26,7 +26,7 @@ var sensitiveFields = map[string]bool{
 	"token": true, "auth_token": true, "cookie": true, "cookies": true, "join_link": true, "secret": true, "pin": true, "license": true,
 	"key": true, "private_key": true, "private_key_passphrase": true, "public_key": true,
 	"pre_shared_key": true, "preshared_key": true, "peer_public_key": true, "server_public_key": true,
-	"short_id": true, "static_key": true, "host_key": true, "header_protection_key": true,
+	"short_id": true, "mldsa65_seed": true, "mldsa65_verify": true, "static_key": true, "host_key": true, "header_protection_key": true,
 	// certificates and pins
 	"certificate": true, "certificate_path": true, "certificate_sha256": true,
 	"certificate_public_key_sha256": true, "pinned_certchain_sha256": true,

@@ -994,6 +994,9 @@
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
         },
+        "mend": {
+          "$ref": "#/$defs/MendOptions"
+        },
         "tls_fragment": {
           "$ref": "#/$defs/TLSFragmentOptions"
         },
@@ -1039,6 +1042,9 @@
         },
         "tcp_multi_path": {
           "type": "boolean"
+        },
+        "tcp_congestion": {
+          "type": "string"
         },
         "disable_tcp_keep_alive": {
           "type": "boolean"
@@ -2256,6 +2262,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -2301,6 +2310,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -2469,6 +2481,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -2514,6 +2529,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -2657,6 +2675,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -2702,6 +2723,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -2824,6 +2848,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -2869,6 +2896,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -2960,6 +2990,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -3005,6 +3038,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -3109,6 +3145,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -3154,6 +3193,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -3293,6 +3335,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -3338,6 +3383,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -3446,6 +3494,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -3491,6 +3542,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -3626,6 +3680,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -3671,6 +3728,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -3755,6 +3815,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -3800,6 +3863,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -3887,6 +3953,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -3932,6 +4001,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -4053,6 +4125,9 @@
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
         },
+        "mend": {
+          "$ref": "#/$defs/MendOptions"
+        },
         "tls_fragment": {
           "$ref": "#/$defs/TLSFragmentOptions"
         },
@@ -4098,6 +4173,9 @@
         },
         "tcp_multi_path": {
           "type": "boolean"
+        },
+        "tcp_congestion": {
+          "type": "string"
         },
         "disable_tcp_keep_alive": {
           "type": "boolean"
@@ -4269,6 +4347,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -4314,6 +4395,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -4436,6 +4520,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -4481,6 +4568,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -4782,6 +4872,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -4797,6 +4890,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "system": {
               "type": "boolean"
@@ -5034,6 +5133,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -5079,6 +5181,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -5356,6 +5461,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -5371,6 +5479,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "system": {
               "type": "boolean"
@@ -5527,6 +5641,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -5572,6 +5689,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -5818,6 +5938,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -5863,6 +5986,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -6283,6 +6409,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -6298,6 +6427,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "system": {
               "type": "boolean"
@@ -6511,6 +6646,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -6556,6 +6694,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -6780,6 +6921,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -6795,6 +6939,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "system": {
               "type": "boolean"
@@ -6969,6 +7119,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -7014,6 +7167,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -7353,6 +7509,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -7398,6 +7557,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -7665,6 +7827,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -7710,6 +7875,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -7967,6 +8135,9 @@
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
         },
+        "mend": {
+          "$ref": "#/$defs/MendOptions"
+        },
         "tls_fragment": {
           "$ref": "#/$defs/TLSFragmentOptions"
         },
@@ -8012,6 +8183,9 @@
         },
         "tcp_multi_path": {
           "type": "boolean"
+        },
+        "tcp_congestion": {
+          "type": "string"
         },
         "disable_tcp_keep_alive": {
           "type": "boolean"
@@ -8150,6 +8324,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -8195,6 +8372,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -9050,6 +9230,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -9065,6 +9248,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "tls": {
               "$ref": "#/$defs/InboundTLSOptions"
@@ -9130,6 +9319,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -9175,6 +9367,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -9386,6 +9581,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -9401,6 +9599,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "network": {
               "anyOf": [
@@ -9491,6 +9695,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -9506,6 +9713,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -9642,6 +9855,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -9657,6 +9873,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "up": {
               "anyOf": [
@@ -9795,6 +10017,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -9810,6 +10035,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "up_mbps": {
               "type": "integer"
@@ -10046,6 +10277,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -10061,6 +10295,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -10179,6 +10419,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -10194,6 +10437,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -10291,6 +10540,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -10306,6 +10558,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -10382,6 +10640,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -10397,6 +10658,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -10496,6 +10763,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -10511,6 +10781,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             }
           },
           "required": [
@@ -10572,6 +10848,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -10587,6 +10866,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -10684,6 +10969,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -10699,6 +10987,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "network": {
               "anyOf": [
@@ -10827,6 +11121,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -10842,6 +11139,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "version": {
               "type": "integer",
@@ -10948,6 +11251,9 @@
                 "tcp_multi_path": {
                   "type": "boolean"
                 },
+                "tcp_congestion": {
+                  "type": "string"
+                },
                 "udp_fragment": {
                   "type": "boolean"
                 },
@@ -10963,6 +11269,12 @@
                 },
                 "proxy_protocol_accept_no_header": {
                   "type": "boolean"
+                },
+                "finalmask": {
+                  "$ref": "#/$defs/FinalMaskOptions"
+                },
+                "mend": {
+                  "$ref": "#/$defs/MendOptions"
                 },
                 "psk": {
                   "type": "string",
@@ -11046,6 +11358,9 @@
                 "tcp_multi_path": {
                   "type": "boolean"
                 },
+                "tcp_congestion": {
+                  "type": "string"
+                },
                 "udp_fragment": {
                   "type": "boolean"
                 },
@@ -11061,6 +11376,12 @@
                 },
                 "proxy_protocol_accept_no_header": {
                   "type": "boolean"
+                },
+                "finalmask": {
+                  "$ref": "#/$defs/FinalMaskOptions"
+                },
+                "mend": {
+                  "$ref": "#/$defs/MendOptions"
                 },
                 "psk": {
                   "type": "string",
@@ -11143,6 +11464,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -11158,6 +11482,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -11228,6 +11558,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -11243,6 +11576,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -11361,6 +11700,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -11376,6 +11718,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "key": {
               "type": "string",
@@ -11533,6 +11881,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -11578,6 +11929,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -11692,6 +12046,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -11707,6 +12064,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "network": {
               "anyOf": [
@@ -11812,6 +12175,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -11827,6 +12193,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -11912,6 +12284,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -11927,6 +12302,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -12021,6 +12402,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -12036,6 +12420,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -12540,6 +12930,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -12555,6 +12948,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -12634,6 +13033,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -12649,6 +13051,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "users": {
               "type": "array",
@@ -12733,6 +13141,9 @@
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
         },
+        "mend": {
+          "$ref": "#/$defs/MendOptions"
+        },
         "tls_fragment": {
           "$ref": "#/$defs/TLSFragmentOptions"
         },
@@ -12778,6 +13189,9 @@
         },
         "tcp_multi_path": {
           "type": "boolean"
+        },
+        "tcp_congestion": {
+          "type": "string"
         },
         "disable_tcp_keep_alive": {
           "type": "boolean"
@@ -12865,6 +13279,10 @@
         },
         "max_time_difference": {
           "$ref": "#/$defs/Duration"
+        },
+        "mldsa65_seed": {
+          "type": "string",
+          "x-sensitive": true
         }
       },
       "additionalProperties": false
@@ -13534,6 +13952,19 @@
       },
       "additionalProperties": false
     },
+    "MendOptions": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "password": {
+          "type": "string",
+          "x-sensitive": true
+        }
+      },
+      "additionalProperties": false
+    },
     "MieruPortBinding": {
       "type": "object",
       "properties": {
@@ -13702,6 +14133,9 @@
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
         },
+        "mend": {
+          "$ref": "#/$defs/MendOptions"
+        },
         "tls_fragment": {
           "$ref": "#/$defs/TLSFragmentOptions"
         },
@@ -13747,6 +14181,9 @@
         },
         "tcp_multi_path": {
           "type": "boolean"
+        },
+        "tcp_congestion": {
+          "type": "string"
         },
         "disable_tcp_keep_alive": {
           "type": "boolean"
@@ -16004,6 +16441,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -16049,6 +16489,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -16299,6 +16742,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -16344,6 +16790,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -16448,6 +16897,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -16493,6 +16945,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -16573,6 +17028,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -16618,6 +17076,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -16804,6 +17265,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -16849,6 +17313,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -17003,6 +17470,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -17048,6 +17518,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -17203,6 +17676,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -17248,6 +17724,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -17451,6 +17930,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -17496,6 +17978,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -17720,6 +18205,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -17765,6 +18253,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -17933,6 +18424,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -17978,6 +18472,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -18162,6 +18659,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -18207,6 +18707,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -18321,6 +18824,9 @@
             "download_compression": {
               "type": "string"
             },
+            "name_encoding": {
+              "type": "string"
+            },
             "base_encode": {
               "type": "boolean"
             },
@@ -18415,6 +18921,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -18460,6 +18969,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -18588,6 +19100,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -18633,6 +19148,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -18818,6 +19336,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -18863,6 +19384,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -19025,6 +19549,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -19070,6 +19597,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -19214,6 +19744,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -19259,6 +19792,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -19425,6 +19961,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -19470,6 +20009,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -19574,6 +20116,9 @@
                 "finalmask": {
                   "$ref": "#/$defs/FinalMaskOptions"
                 },
+                "mend": {
+                  "$ref": "#/$defs/MendOptions"
+                },
                 "tls_fragment": {
                   "$ref": "#/$defs/TLSFragmentOptions"
                 },
@@ -19619,6 +20164,9 @@
                 },
                 "tcp_multi_path": {
                   "type": "boolean"
+                },
+                "tcp_congestion": {
+                  "type": "string"
                 },
                 "disable_tcp_keep_alive": {
                   "type": "boolean"
@@ -19751,6 +20299,9 @@
                 "finalmask": {
                   "$ref": "#/$defs/FinalMaskOptions"
                 },
+                "mend": {
+                  "$ref": "#/$defs/MendOptions"
+                },
                 "tls_fragment": {
                   "$ref": "#/$defs/TLSFragmentOptions"
                 },
@@ -19796,6 +20347,9 @@
                 },
                 "tcp_multi_path": {
                   "type": "boolean"
+                },
+                "tcp_congestion": {
+                  "type": "string"
                 },
                 "disable_tcp_keep_alive": {
                   "type": "boolean"
@@ -19923,6 +20477,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -19968,6 +20525,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -20105,6 +20665,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -20150,6 +20713,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -20296,6 +20862,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -20341,6 +20910,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -20562,6 +21134,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -20607,6 +21182,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -20817,6 +21395,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -20862,6 +21443,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -20937,6 +21521,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -20982,6 +21569,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -21075,6 +21665,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -21120,6 +21713,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -21238,6 +21834,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -21283,6 +21882,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -21387,6 +21989,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -21432,6 +22037,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -21659,6 +22267,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -21704,6 +22315,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -21831,6 +22445,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -21876,6 +22493,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -22021,6 +22641,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -22066,6 +22689,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -22236,6 +22862,9 @@
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
             },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
+            },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
             },
@@ -22281,6 +22910,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -22481,6 +23113,10 @@
         },
         "key_share": {
           "type": "string"
+        },
+        "mldsa65_verify": {
+          "type": "string",
+          "x-sensitive": true
         }
       },
       "additionalProperties": false
@@ -24318,6 +24954,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -24333,6 +24972,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "secret": {
               "type": "string",
@@ -24457,6 +25102,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -24472,6 +25120,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "tls": {
               "$ref": "#/$defs/InboundTLSOptions"
@@ -24540,6 +25194,9 @@
                         "finalmask": {
                           "$ref": "#/$defs/FinalMaskOptions"
                         },
+                        "mend": {
+                          "$ref": "#/$defs/MendOptions"
+                        },
                         "tls_fragment": {
                           "$ref": "#/$defs/TLSFragmentOptions"
                         },
@@ -24585,6 +25242,9 @@
                         },
                         "tcp_multi_path": {
                           "type": "boolean"
+                        },
+                        "tcp_congestion": {
+                          "type": "string"
                         },
                         "disable_tcp_keep_alive": {
                           "type": "boolean"
@@ -24732,6 +25392,9 @@
                           "finalmask": {
                             "$ref": "#/$defs/FinalMaskOptions"
                           },
+                          "mend": {
+                            "$ref": "#/$defs/MendOptions"
+                          },
                           "tls_fragment": {
                             "$ref": "#/$defs/TLSFragmentOptions"
                           },
@@ -24777,6 +25440,9 @@
                           },
                           "tcp_multi_path": {
                             "type": "boolean"
+                          },
+                          "tcp_congestion": {
+                            "type": "string"
                           },
                           "disable_tcp_keep_alive": {
                             "type": "boolean"
@@ -24985,6 +25651,9 @@
                     "tcp_multi_path": {
                       "type": "boolean"
                     },
+                    "tcp_congestion": {
+                      "type": "string"
+                    },
                     "udp_fragment": {
                       "type": "boolean"
                     },
@@ -25000,6 +25669,12 @@
                     },
                     "proxy_protocol_accept_no_header": {
                       "type": "boolean"
+                    },
+                    "finalmask": {
+                      "$ref": "#/$defs/FinalMaskOptions"
+                    },
+                    "mend": {
+                      "$ref": "#/$defs/MendOptions"
                     }
                   },
                   "additionalProperties": false
@@ -25066,6 +25741,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -25081,6 +25759,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "tls": {
               "$ref": "#/$defs/InboundTLSOptions"
@@ -25228,6 +25912,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -25243,6 +25930,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             }
           },
           "required": [
@@ -25304,6 +25997,9 @@
             "tcp_multi_path": {
               "type": "boolean"
             },
+            "tcp_congestion": {
+              "type": "string"
+            },
             "udp_fragment": {
               "type": "boolean"
             },
@@ -25319,6 +26015,12 @@
             },
             "proxy_protocol_accept_no_header": {
               "type": "boolean"
+            },
+            "finalmask": {
+              "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "servers": {
               "type": "object",
@@ -25353,6 +26055,9 @@
             },
             "finalmask": {
               "$ref": "#/$defs/FinalMaskOptions"
+            },
+            "mend": {
+              "$ref": "#/$defs/MendOptions"
             },
             "tls_fragment": {
               "$ref": "#/$defs/TLSFragmentOptions"
@@ -25399,6 +26104,9 @@
             },
             "tcp_multi_path": {
               "type": "boolean"
+            },
+            "tcp_congestion": {
+              "type": "string"
             },
             "disable_tcp_keep_alive": {
               "type": "boolean"
@@ -25537,6 +26245,9 @@
                 "tcp_multi_path": {
                   "type": "boolean"
                 },
+                "tcp_congestion": {
+                  "type": "string"
+                },
                 "udp_fragment": {
                   "type": "boolean"
                 },
@@ -25552,6 +26263,12 @@
                 },
                 "proxy_protocol_accept_no_header": {
                   "type": "boolean"
+                },
+                "finalmask": {
+                  "$ref": "#/$defs/FinalMaskOptions"
+                },
+                "mend": {
+                  "$ref": "#/$defs/MendOptions"
                 },
                 "devices": {
                   "type": "array",
@@ -25622,6 +26339,9 @@
                 "tcp_multi_path": {
                   "type": "boolean"
                 },
+                "tcp_congestion": {
+                  "type": "string"
+                },
                 "udp_fragment": {
                   "type": "boolean"
                 },
@@ -25637,6 +26357,12 @@
                 },
                 "proxy_protocol_accept_no_header": {
                   "type": "boolean"
+                },
+                "finalmask": {
+                  "$ref": "#/$defs/FinalMaskOptions"
+                },
+                "mend": {
+                  "$ref": "#/$defs/MendOptions"
                 }
               },
               "required": [
@@ -25698,6 +26424,9 @@
         "finalmask": {
           "$ref": "#/$defs/FinalMaskOptions"
         },
+        "mend": {
+          "$ref": "#/$defs/MendOptions"
+        },
         "tls_fragment": {
           "$ref": "#/$defs/TLSFragmentOptions"
         },
@@ -25743,6 +26472,9 @@
         },
         "tcp_multi_path": {
           "type": "boolean"
+        },
+        "tcp_congestion": {
+          "type": "string"
         },
         "disable_tcp_keep_alive": {
           "type": "boolean"
@@ -25875,6 +26607,12 @@
               "type": "integer"
             },
             "duplicate": {
+              "type": "integer"
+            },
+            "queries_per_socket": {
+              "type": "integer"
+            },
+            "max_qps": {
               "type": "integer"
             },
             "discovery": {
@@ -26389,9 +27127,19 @@
               "type": "string"
             },
             "uplink_chunk_size": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 4294967295
+              "$ref": "#/$defs/Range"
+            },
+            "session_id_placement": {
+              "type": "string"
+            },
+            "session_id_key": {
+              "type": "string"
+            },
+            "session_id_table": {
+              "type": "string"
+            },
+            "session_id_length": {
+              "$ref": "#/$defs/Range"
             },
             "h2_params": {
               "$ref": "#/$defs/V2RayXHTTPH2Params"
@@ -26660,9 +27408,19 @@
           "type": "string"
         },
         "uplink_chunk_size": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
+          "$ref": "#/$defs/Range"
+        },
+        "session_id_placement": {
+          "type": "string"
+        },
+        "session_id_key": {
+          "type": "string"
+        },
+        "session_id_table": {
+          "type": "string"
+        },
+        "session_id_length": {
+          "$ref": "#/$defs/Range"
         },
         "h2_params": {
           "$ref": "#/$defs/V2RayXHTTPH2Params"
