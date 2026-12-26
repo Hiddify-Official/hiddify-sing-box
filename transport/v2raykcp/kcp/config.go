@@ -11,6 +11,7 @@ type Config struct {
 	DownlinkCapacity uint32
 	CwndMultiplier   uint32
 	MaxSendingWindow uint32
+	Client           bool // Hiddify: its connections are one user's, see h_send_budget.go
 }
 
 func (c *Config) GetSendingInFlightSize() uint32 {

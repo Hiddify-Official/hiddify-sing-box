@@ -36,6 +36,7 @@ func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, opt
 	if err != nil {
 		return nil, err
 	}
+	config.Client = true
 	return &Client{dialer: dialer, serverAddr: serverAddr, config: config, tlsConfig: tlsConfig}, nil
 }
 
