@@ -9,25 +9,23 @@ import (
 	"github.com/sagernet/sing-box/option"
 )
 
-type ResolverS struct {
-	Resolver  dnstt.Resolver // the VayDNS form; no type for one only the pool can use (tcp://)
-	Candidate dnspool.Candidate
-}
-
-// getConfigResolvers turns the resolver entries into VayDNS resolvers; "auto" is the built-in
+// getConfigResolvers reads the resolver entries and checks the written ones; "auto" is the built-in
 // list shared by the DNS tunnels (common/dnspool), Soar's discovery candidates for
 // smart_pool.discovery first.
-func getConfigResolvers(options option.DnsttOptions) ([]ResolverS, error) {
-	resolvers := []ResolverS{}
-	for _, candidate := range dnspool.ExpandWith(options.Resolvers, options.SmartPool.DiscoveryOptions()) {
-		resolver, err := getResolver(options, candidate.Address)
-		if err != nil {
+func getConfigResolvers(options option.DnsttOptions) ([]dnspool.Candidate, error) {
+	candidates := dnspool.ExpandWith(options.Resolvers, options.SmartPool.DiscoveryOptions())
+	for _, candidate := range candidates {
+		if candidate.Auto {
+			continue
+		}
+		if _, err := getResolver(options, candidate.Address); err != nil {
 			return nil, fmt.Errorf("invalid resolver address %s: %w", candidate.Address, err)
 		}
-		resolvers = append(resolvers, ResolverS{Resolver: resolver, Candidate: candidate})
 	}
-	return resolvers, nil
+	return candidates, nil
 }
+
+// getResolver is a resolver in VayDNS's form, without a type when only the pool can use it (tcp://).
 func getResolver(options option.DnsttOptions, s string) (dnstt.Resolver, error) {
 	config, err := multidns.ParseResolverURL(s) // adds the port when there is none
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing/common/control"
 	E "github.com/sagernet/sing/common/exceptions"
 	"github.com/sagernet/sing/common/json/badoption"
 	"github.com/sagernet/sing/common/logger"
@@ -40,7 +41,9 @@ type Outbound struct {
 	ctx       context.Context // canceled by Close, which ends the resolver tests
 	cancel    context.CancelFunc
 
-	candidateResolvers []ResolverS
+	candidateResolvers []dnspool.Candidate
+	testSlots          chan struct{} // the tunnels made for a test at once
+	dialerControl      control.Func  // of the resolver sockets VayDNS opens itself
 	resolvers          []dnstt.Resolver
 	tunnels            []*tunnelSlot // single_resolver: one for each resolver, made at its first use
 	shared             tunnelSlot    // the tunnel over all the resolvers
@@ -101,10 +104,6 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
-	dialerControl := defaultDialer.UDPListenerControl()
-	for i := range resolvers {
-		resolvers[i].Resolver.DialerControl = dialerControl
-	}
 	if options.Detour.Tag != "" {
 		logger.Warn("dnstt: detour is not supported, the DNS queries go out directly")
 	}
@@ -131,6 +130,8 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		logger:  logger,
 
 		candidateResolvers: resolvers,
+		testSlots:          make(chan struct{}, maxTestTunnels),
+		dialerControl:      defaultDialer.UDPListenerControl(),
 		resolvers:          make([]dnstt.Resolver, 0),
 		tunnels:            make([]*tunnelSlot, 0),
 		live:               make(map[*sharedTunnel]struct{}),

@@ -410,7 +410,7 @@ func (h *Outbound) probeTunnel(ctx context.Context, address string) error {
 		return E.Cause(err, "tunnel probe")
 	}
 	for _, probe := range probes {
-		if err := dnspool.TunnelProbe(ctx, h.logger, address, probe.Query, probe.Check, h.options.DialerOptions); err != nil {
+		if err := dnspool.TunnelProbe(ctx, h.logger, address, [][]byte{probe.Query}, probe.Check, h.options.DialerOptions); err != nil {
 			return E.Cause(err, "tunnel ", probe.Name, " probe")
 		}
 	}
