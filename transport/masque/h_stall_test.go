@@ -88,6 +88,7 @@ func (i *hInternet) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	defer listener.Close()
 	go http.Serve(listener, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body) // a server that closes with data unread resets the connection
 		if status := i.status.Load(); status != 0 {
 			w.WriteHeader(int(status))
 			return
