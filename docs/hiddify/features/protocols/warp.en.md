@@ -38,7 +38,7 @@ Cloudflare's WARP ranges. The traffic is still WireGuard after the noise, so a f
 checks the whole flow can still find it.
 
 On a line that cuts every connection to WARP off after some 100 KB, a WireGuard or AmneziaWG session moves between many of WARP's
-addresses while it is in use, when the `scanner` is on. It finds them with small questions through the tunnel, a few hundred a second
+addresses while it is in use, when the `scanner` is on. That is kept for the network for a day, and dropped when a tunnel passes on one address. It finds them with small questions through the tunnel, a few hundred a second
 during a fast transfer, each of them an entry in the router for some seconds. MASQUE over HTTP/3 needs none of this, so `auto`
 prefers it.
 

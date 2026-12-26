@@ -80,6 +80,7 @@ type WARPEndpoint struct {
 	starting      atomic.Bool                     // H: a start is on its way to the tunnel, see Status
 	unconfirmed   atomic.Bool                     // H: no data came through the tunnel yet, see h_data_check.go
 	fruitless     atomic.Int32                    // H: how often auto mode started over in a row
+	cutUnnamed    atomic.Bool                     // H: the line was seen to cut before the network had its name
 	withoutData   withoutData                     // H: see h_data_check.go
 	roamer        atomic.Pointer[portroam.Roamer] // H: of the inner endpoint, nil when it stays on one port, see h_roam.go
 	registerWith  hRegister                       // H: tests: instead of the WARP API

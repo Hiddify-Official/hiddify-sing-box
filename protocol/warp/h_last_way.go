@@ -155,6 +155,7 @@ func (w *WARPEndpoint) searchBetter(session *warpSession, failover *warpFailover
 	}
 	failover.access.Lock() // no check meanwhile, and the check after it sees the endpoint in use
 	defer failover.access.Unlock()
+	w.afterNaming(session, failover)
 	network := failover.currentNetwork().Name
 	current := failover.current
 	if !current.IsValid() {

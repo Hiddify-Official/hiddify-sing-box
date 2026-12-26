@@ -54,11 +54,12 @@ type masqueScanner struct {
 
 	status *warpscan.Status
 
-	store   *edgescan.Store // shared with the other scanners on the network, see newMASQUEScanner
-	access  sync.Mutex
-	book    *warpscan.Book
-	network warpscan.NetworkInfo
-	cancel  context.CancelFunc // ends the searches with the outbound
+	store      *edgescan.Store // shared with the other scanners on the network, see newMASQUEScanner
+	access     sync.Mutex
+	book       *warpscan.Book
+	network    warpscan.NetworkInfo
+	cutUnnamed bool               // the line was seen to cut before the network had its name
+	cancel     context.CancelFunc // ends the searches with the outbound
 
 	// the search for an endpoint runs in the background, per HTTP/2: the tunnel asks for one
 	// while it holds its lock, and gets the one it found at its next ask
@@ -138,7 +139,12 @@ func (s *masqueScanner) DetectNetwork() {
 	network := s.store.Network(s.ctx, s.logger, s.traceDialer)
 	s.access.Lock()
 	s.network = network
+	unnamed := s.cutUnnamed
+	s.cutUnnamed = false
 	s.access.Unlock()
+	if unnamed {
+		s.setLineCuts(true)
+	}
 }
 
 // currentNetwork is the network, named first when the start took the last way and has not yet.
@@ -156,7 +162,11 @@ func (s *masqueScanner) currentNetwork() warpscan.NetworkInfo {
 }
 
 func (s *masqueScanner) setLineCuts(cuts bool) {
-	s.store.SetLineCuts(cuts)
+	s.access.Lock()
+	network := s.network.Name            // "" while it is named: the tunnel does not wait for that
+	s.cutUnnamed = cuts && network == "" // DetectNetwork adds it
+	s.access.Unlock()
+	s.store.SetLineCuts(network, cuts)
 	s.save()
 }
 

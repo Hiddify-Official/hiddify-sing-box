@@ -256,7 +256,7 @@ func (w *WARPEndpoint) confirmAuto(session *warpSession, mode string) {
 	if ended(session.done) {
 		return
 	}
-	problem := "did not connect"
+	problem, cutOff := "did not connect", false
 	if inner != nil {
 		var err error
 		if mode != modeMASQUE || w.options.MASQUE != nil && w.options.MASQUE.DataCheck != nil && !w.options.MASQUE.DataCheck.Enabled {
@@ -275,14 +275,14 @@ func (w *WARPEndpoint) confirmAuto(session *warpSession, mode string) {
 			}
 			return
 		}
-		problem = "connected, but " + err.Error()
+		problem, cutOff = "connected, but "+err.Error(), isCut(err)
 	}
 	if !w.detourReady() { // nothing gets through a detour that is down: no tunnel is to blame
 		w.restart("auto mode: the detour is not ready")
 		return
 	}
-	if inner != nil && w.scannerEnabled() && !w.paused() {
-		w.scanStore().SetLineCuts(true) // MASQUE then searches at once
+	if cutOff && !w.paused() {
+		w.lineCuts(true) // MASQUE then searches at once
 	}
 	w.leaveTunnel(session, mode, problem)
 }

@@ -88,3 +88,21 @@ func TestH_Better(t *testing.T) {
 	require.True(t, Better(result(other, 3, 50*time.Millisecond), current, 3, 100*time.Millisecond), "half the time")
 	require.False(t, Better(result(other, 3, 80*time.Millisecond), current, 3, 100*time.Millisecond), "a small gain")
 }
+
+// That a line cuts connections off is kept with its network, and only for a day: filters change.
+func TestH_LineCuts(t *testing.T) {
+	store := OpenStore(newMemoryCache(), t.Name())
+	_, cuts := store.LineCuts()
+	require.False(t, cuts)
+	store.SetLineCuts("wifi/IR", true)
+	network, cuts := store.LineCuts()
+	require.True(t, cuts)
+	require.Equal(t, "wifi/IR", network)
+	store.RememberWay(lineCutsKey, LastWay{Network: "wifi/IR", At: time.Now().Add(-lineCutsFor - time.Minute)})
+	_, cuts = store.LineCuts()
+	require.False(t, cuts)
+	store.SetLineCuts("", true)
+	store.SetLineCuts("", false)
+	_, cuts = store.LineCuts()
+	require.False(t, cuts)
+}

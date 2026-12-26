@@ -34,19 +34,26 @@ func (w LastWay) Method(name string) string {
 	return w.Methods[name]
 }
 
-// lineCutsKey keeps that a line cut connections to WARP off (see transport/masque/h_flow_check.go).
+// lineCutsKey keeps that a line cut connections to WARP off (see transport/masque/h_flow_check.go), with its network.
 const lineCutsKey = "warp/cut"
 
-// LineCuts reports whether the line did when it was last seen.
-func (s *Store) LineCuts() bool {
-	_, cuts := s.LastWay(lineCutsKey)
-	return cuts
+// lineCutsFor is how long that holds. Filters change: after it, a tunnel is tried as on any other line.
+const lineCutsFor = 24 * time.Hour
+
+// LineCuts reports whether a line did when it was last seen, and the network of that line: "" when it had no name yet.
+// The caller compares it with its own as soon as that has one.
+func (s *Store) LineCuts() (network string, cuts bool) {
+	way, found := s.LastWay(lineCutsKey)
+	if !found || time.Since(way.At) > lineCutsFor {
+		return "", false
+	}
+	return way.Network, true
 }
 
-// SetLineCuts keeps that the line cuts connections off, or no longer does.
-func (s *Store) SetLineCuts(cuts bool) {
+// SetLineCuts keeps that the line of network cuts connections off, or that the line in use does not.
+func (s *Store) SetLineCuts(network string, cuts bool) {
 	if cuts {
-		s.RememberWay(lineCutsKey, LastWay{})
+		s.RememberWay(lineCutsKey, LastWay{Network: network})
 	} else {
 		s.ForgetWay(lineCutsKey)
 	}

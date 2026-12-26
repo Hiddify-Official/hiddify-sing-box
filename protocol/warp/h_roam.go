@@ -26,21 +26,79 @@ const (
 	roamMoves = 3
 )
 
+// isCut reports whether err says that the line cut a tunnel off which carried data before.
+func isCut(err error) bool {
+	var cut *cutError
+	return errors.As(err, &cut)
+}
+
+// lineCuts keeps what was seen of the line in use.
+func (w *WARPEndpoint) lineCuts(cuts bool) {
+	if !w.scannerEnabled() {
+		return
+	}
+	store := w.scanStore()
+	if _, known := store.LineCuts(); !cuts && !known {
+		return
+	}
+	network := w.tunnelNetwork()
+	w.cutUnnamed.Store(cuts && network == "") // afterNaming adds it
+	store.SetLineCuts(network, cuts)
+	if err := store.Save(); err != nil {
+		w.logger.WarnContext(w.ctx, "WARP scanner: save that the line cuts: ", err)
+	}
+}
+
+// onLineThatCuts reports whether the line in use is known to cut. While the network has no name yet, it is taken for
+// the one that did, as the last way is: afterNaming looks again.
+func (w *WARPEndpoint) onLineThatCuts() bool {
+	if !w.scannerEnabled() {
+		return false
+	}
+	network, cuts := w.scanStore().LineCuts()
+	current := w.tunnelNetwork()
+	return cuts && (network == "" || current == "" || network == current)
+}
+
 // roamContext is the context of a new inner endpoint, and its Roamer when it has to roam.
 func (w *WARPEndpoint) roamContext() (context.Context, *portroam.Roamer) {
-	if w.mode == modeAuto && !w.modeFailed(modeMASQUE) || !w.scannerEnabled() || !w.scanStore().LineCuts() {
+	if w.mode == modeAuto && !w.modeFailed(modeMASQUE) || !w.onLineThatCuts() {
 		return w.ctx, nil
 	}
 	roamer := new(portroam.Roamer)
 	return portroam.ContextWith(w.ctx, roamer), roamer
 }
 
+// afterNaming is called when the network has its name, after a start with the last way: a session that roams because
+// of another network is made again without. It reports whether it did.
+func (w *WARPEndpoint) afterNaming(session *warpSession, failover *warpFailover) bool {
+	if w.cutUnnamed.Load() && w.tunnelNetwork() != "" {
+		w.lineCuts(true)
+	}
+	if w.roamer.Load() == nil || w.onLineThatCuts() {
+		return false
+	}
+	w.logger.InfoContext(w.ctx, "WARP: another network than the one that cut connections off: the session stays on one address")
+	w.mtx.Lock()
+	address, port := w.peerAddr, w.peerPort
+	w.mtx.Unlock()
+	replaced, err := w.replaceInner(session.done, failover.config, address, port)
+	if err != nil {
+		w.logger.ErrorContext(w.ctx, err)
+	}
+	return replaced
+}
+
 // checkInner is checkData for the tunnel in use. One that moved between addresses already outlasts what the line allows
-// one of them.
+// one of them. One that passes without moving shows that the line does not cut, or no longer.
 func (w *WARPEndpoint) checkInner(ctx context.Context, inner adapter.Outbound) error {
 	roamer := w.roamer.Load()
 	if roamer == nil {
-		return checkData(ctx, inner)
+		err := checkData(ctx, inner)
+		if err == nil && w.activeMode() != modeMASQUE {
+			w.lineCuts(false)
+		}
+		return err
 	}
 	err := checkDownload(ctx, inner)
 	if ctx.Err() == nil && roamer.Moves() >= roamMoves && !roamer.NoWay() {
@@ -53,15 +111,12 @@ func (w *WARPEndpoint) checkInner(ctx context.Context, inner adapter.Outbound) e
 }
 
 // startRoaming makes the inner endpoint again, to roam, when err says that the line cut it off. It reports whether it
-// did: once for a line, which is remembered.
+// did.
 func (w *WARPEndpoint) startRoaming(session *warpSession, err error) bool {
-	var cut *cutError
-	if !errors.As(err, &cut) || w.roamer.Load() != nil || !w.scannerEnabled() {
+	if !isCut(err) || w.roamer.Load() != nil || !w.scannerEnabled() {
 		return false
 	}
-	store := w.scanStore()
-	store.SetLineCuts(true)
-	store.Save()
+	w.lineCuts(true)
 	w.mtx.Lock()
 	failover, address, port := session.failover, w.peerAddr, w.peerPort
 	w.mtx.Unlock()
