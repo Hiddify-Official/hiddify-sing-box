@@ -44,8 +44,8 @@ ChaCha20-Poly1305 مهر می‌شود. نام‌ها از ۱۰۱ نویسه ش�
   می‌کند.
 - **resolverهای نوشته‌شده در پیکربندی.** از راه [مجموعهٔ هوشمند
   resolver](../dns/smart-dns-pool.fa.md) خود خروجی می‌روند، که روشن است مگر `smart_pool` برابر
-  `false` باشد: به هر کدام اول یک پرسش ساده فرستاده می‌شود (`pretest_domain`،
-  `pretest_record_type`) و آن‌هایی که پاسخ دهند به مجموعه می‌پیوندند، تا ۱۰ تای سالم، و وقتی برخی
+  `false` باشد: به هر کدام اول دست‌دهی خود تونل فرستاده می‌شود و
+  آن‌هایی که پاسخ امضاشدهٔ سرور را برگردانند به مجموعه می‌پیوندند، تا ۱۰ تای سالم، و وقتی برخی
   از کار بیفتند بیشتر. کلاینت مجموعه را یک resolver روی loopback می‌بیند. resolverها آن‌گاه
   می‌توانند `tcp://`، DoT (`dot://host:853`) یا DoH (`https://host/dns-query`) هم باشند. با
   `smart_pool: false` هر resolver یک مسیر خود کلاینت است، فقط UDP ساده (و TCP، `tcp` را ببینید).
@@ -93,7 +93,7 @@ ChaCha20-Poly1305 مهر می‌شود. نام‌ها از ۱۰۱ نویسه ش�
 | `public_key` | string | الزامی | کلید عمومی Ed25519 سرور، همان که `soar-server pubkey` چاپ می‌کند (base64؛ base64url و hex هم خوانده می‌شوند). |
 | `resolvers` | list of strings | `auto` | resolverها: `"8.8.8.8"`، `"1.1.1.1:5353"`، یا `"auto"` برای کشف Soar. با مجموعهٔ هوشمند `tcp://`، `dot://host:853` و `https://host/dns-query` هم. |
 | `smart_pool` | bool or object | روشن | مجموعهٔ هوشمند برای resolverهای نوشته‌شده، همان که بالا آمد؛ `false` خاموشش می‌کند. شیء آن [تنظیمات مجموعه](../dns/smart-dns-pool.fa.md) را می‌گیرد، از جمله `discovery` که کشف خود Soar را هم تنظیم می‌کند: `country`، `sample_ranges`، `want` (اینجا پیش‌فرض ۱۶)، `concurrency` (۱۶)، `pace` (`20ms`). با مجموعهٔ خاموش بنویسید `{"enabled": false, "discovery": {...}}`. |
-| `pretest_domain` | string | `"www.google.com"` | با مجموعه: نامی که برای بررسی resolver پرسیده می‌شود. |
+| `pretest_domain` | string | | با مجموعه: نامی که پیش از دست‌دهی هم پرسیده شود؛ resolverی که پاسخی برایش ندارد کنار می‌ماند. |
 | `pretest_record_type` | string | `"a"` | با مجموعه: نوع رکورد همان پرسش. |
 | `tcp` | string | `"auto"` | DNS روی TCP: `auto` (برای resolverی که UDPش هرگز پاسخ نمی‌دهد)، `on`، `only` یا `off`. خود مجموعه هیچ‌وقت مسیر TCP نمی‌گیرد. |
 | `safe_qname` | int | `101` | طول نامی که هر resolver از آن شروع می‌کند. |

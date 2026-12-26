@@ -53,7 +53,8 @@ func TestH_DnspoolFill(t *testing.T) {
 	go func() {
 		done <- pool.Fill(ctx, logger, FillOptions{
 			Candidates: candidates,
-			Probe: func(ctx context.Context, address string) error {
+			Probe: func(ctx context.Context, candidate Candidate) error {
+				address := candidate.Address
 				mu.Lock()
 				probed = append(probed, address)
 				mu.Unlock()
@@ -115,7 +116,7 @@ func TestH_DnspoolFillCanceled(t *testing.T) {
 	defer pool.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	probe := func(context.Context, string) error {
+	probe := func(context.Context, Candidate) error {
 		t.Error("probed after cancel")
 		return nil
 	}

@@ -32,7 +32,7 @@ func startFill(t *testing.T, ctx context.Context, network bool, options FillOpti
 	require.NoError(t, err)
 	f := &hFill{pool: pool, history: options.History, done: make(chan int, 1)}
 	f.network.Store(network)
-	options.Probe = func(context.Context, string) error {
+	options.Probe = func(context.Context, Candidate) error {
 		f.probes.Add(1)
 		if !f.network.Load() {
 			return E.New("no answer")

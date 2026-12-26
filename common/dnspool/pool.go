@@ -65,6 +65,7 @@ func managerOptions(logger log.ContextLogger, tag string, options PoolOptions) m
 		PacingMaxWait:          pacingMaxWait(options.FailFast),
 		Duplicate:              options.Duplicate,
 		DisableAdaptiveTimeout: options.FixedAttemptTimeout,
+		TunnelAnswers:          true, // every tunnel's server answers with a record
 		Logger:                 NewLoggerAdapter(logger, tag),
 	}
 }

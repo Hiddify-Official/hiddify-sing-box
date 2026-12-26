@@ -39,7 +39,7 @@ throttled or blocked, by spreading the load and leaving out the ones that stop w
 - At start, the outbound opens a pool on a free local port and gives its client that address as
   the only resolver. Then it checks the resolvers in `resolvers`, the ones with the best saved
   score first, and adds each one that passes; DNSTT also opens a real tunnel through it,
-  MasterDNS and Soar send the plain query of `pretest_domain`. Checking pauses once ten work, and
+  MasterDNS and Soar send their tunnel's own test query, which only the tunnel server can answer. Checking pauses once ten work, and
   MasterDNS and Soar check again every 15 seconds: when resolvers in the pool have gone down and
   fewer than ten work, the next resolvers in the list are checked, like Soar's own discovery
   does for its paths. For MasterDNS and Soar, a resolver that fails its check is not given up:

@@ -71,6 +71,7 @@ type Outbound struct {
 
 	// smart pool: the client's one resolver is the pool, fed with the candidates that pass the probe
 	pool       *dnspool.Pool
+	probe      *soar.Probe // the tunnel test of the pool's candidates
 	candidates []dnspool.Candidate
 	discover   bool          // the client's own discovery runs too
 	poolReady  chan struct{} // closed when the first resolver joined the pool
@@ -130,12 +131,6 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	case "", "auto", "on", "only", "off":
 	default:
 		return nil, E.New("tcp must be auto, on, only or off, not ", strconv.Quote(options.TCP))
-	}
-	if options.PreTestDomain == "" {
-		options.PreTestDomain = "www.google.com"
-	}
-	if options.PreTestRecordType == "" {
-		options.PreTestRecordType = "a"
 	}
 	if options.Detour.Tag != "" {
 		logger.Warn("soar: detour is not supported, the DNS queries go out directly")
@@ -207,11 +202,11 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 				return nil, E.Cause(err, "resolver ", strconv.Quote(candidate.Address), ": with smart_pool write host:port, tcp://host:port, dot://host:port, https://host/path or auto")
 			}
 		}
+		poolOptions := dnspool.PoolOptionsFrom(options.SmartPool)
 		dial, err := dnspool.DialFunc(ctx, options.DialerOptions)
 		if err != nil {
 			return nil, err
 		}
-		poolOptions := dnspool.PoolOptionsFrom(options.SmartPool)
 		// the server holds idle polls before answering them: keep each try at its full timeout,
 		// or the pool drops a held answer as late once it has timed the quick ones
 		poolOptions.FixedAttemptTimeout = true
@@ -225,6 +220,10 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 			return nil, err
 		}
 		out.pool = pool
+		if out.probe, err = soar.NewProbe(config.Zone, serverKey); err != nil {
+			_ = pool.Close()
+			return nil, err
+		}
 		out.candidates = candidates
 		// the client sees the pool as one resolver on the loopback, which reaches the resolvers
 		// (over TCP too) itself; discovered resolvers, if any, are paths of their own. Datagrams
@@ -318,18 +317,19 @@ func (h *Outbound) PostStart() error {
 	return nil
 }
 
-// fillPool puts the candidate resolvers that answer the probe into the pool, the ones that
-// worked before first, up to poolMaxResolvers working ones, and probes more whenever fewer work.
+// fillPool puts the candidate resolvers that carry the tunnel into the pool, the ones that worked
+// before first, up to poolMaxResolvers working ones, and probes more whenever fewer work.
 func (h *Outbound) fillPool(ctx context.Context) {
 	history := dnspool.LoadHistory(h.cache, poolHistoryKey)
 	history.Sort(h.candidates)
-	qtype := dnspool.QueryType(h.options.PreTestRecordType)
 	discovery := h.options.SmartPool.DiscoveryOptions()
 	h.pool.Fill(ctx, h.logger, dnspool.FillOptions{
 		Candidates: h.candidates,
-		Probe: func(ctx context.Context, address string) error {
-			response, err := dnspool.Probe(ctx, h.logger, address, h.options.PreTestDomain, qtype, h.options.DialerOptions)
-			return dnspool.CheckAnswer(address, response, err)
+		Probe: func(ctx context.Context, candidate dnspool.Candidate) error {
+			if err := dnspool.PreTest(ctx, h.logger, candidate, h.options.PreTestDomain, h.options.PreTestRecordType, h.options.DialerOptions); err != nil {
+				return err
+			}
+			return h.probeTunnel(ctx, candidate.Address)
 		},
 		Want:        orDefault(discovery.Want, poolMaxResolvers),
 		Concurrency: orDefault(discovery.Concurrency, poolProbeConcurrency),

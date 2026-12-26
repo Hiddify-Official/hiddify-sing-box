@@ -30,7 +30,7 @@ type FillOptions struct {
 	// Candidates are probed in this order (sort them with History.Sort first).
 	Candidates []Candidate
 	// Probe checks one candidate; nil when it may join the pool.
-	Probe func(ctx context.Context, address string) error
+	Probe func(ctx context.Context, candidate Candidate) error
 	// Want is how many working resolvers the pool keeps (DefaultFillWant). A resolver that is
 	// down does not count, so once resolvers that worked stop answering, probing resumes from
 	// the next candidate, like Soar's discovery.
@@ -50,6 +50,9 @@ type FillOptions struct {
 	HistoryKey string
 	// OnFirst runs once, when the first resolver joined.
 	OnFirst func()
+	// OnNone runs when every candidate failed its probe and none has joined yet; they are probed
+	// again.
+	OnNone func()
 }
 
 // Working is the number of resolvers in the pool that are not down: healthy or rate-limited.
@@ -145,6 +148,9 @@ func (p *Pool) Fill(ctx context.Context, logger log.ContextLogger, options FillO
 					retryAt = time.Now().Add(retry)
 					if total+added == 0 && ctx.Err() == nil {
 						logger.ErrorContext(ctx, "resolver pool: none of the ", len(failed), " resolvers answered the probe, trying again")
+						if options.OnNone != nil {
+							options.OnNone()
+						}
 					}
 				}
 			case !time.Now().Before(retryAt):
@@ -261,7 +267,7 @@ func (f *poolFill) round(ctx context.Context, candidates []Candidate, need int, 
 				return
 			}
 			start := time.Now()
-			if err := options.Probe(ctx, candidate.Address); err != nil {
+			if err := options.Probe(ctx, candidate); err != nil {
 				mu.Lock()
 				failed = append(failed, candidate)
 				failedAt = append(failedAt, start)
