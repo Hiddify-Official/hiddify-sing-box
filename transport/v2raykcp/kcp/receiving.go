@@ -140,6 +140,8 @@ type ReceivingWorker struct {
 	nextNumber uint32
 	windowSize uint32
 	released   bool // Hiddify: set by Release
+	receives   bool // Hiddify: counted in receiving, see h_receive_budget.go
+	lastData   uint32
 }
 
 func NewReceivingWorker(kcp *Connection) *ReceivingWorker {
@@ -157,6 +159,7 @@ func (w *ReceivingWorker) Release() {
 	buf.ReleaseMulti(w.leftOver)
 	w.leftOver = nil
 	w.released = true // Hiddify: a Read still running must not keep data after this
+	w.hRest(0)        //H
 	w.Unlock()
 }
 
@@ -176,6 +179,7 @@ func (w *ReceivingWorker) ProcessSegment(seg *DataSegment) {
 	if idx >= w.windowSize {
 		return
 	}
+	w.hReceived() //H
 	w.acklist.Clear(seg.SendingNext)
 	w.acklist.Add(number, seg.Timestamp)
 
@@ -246,6 +250,7 @@ func (w *ReceivingWorker) Flush(current uint32) {
 	w.Lock()
 	defer w.Unlock()
 
+	w.hRest(current) //H
 	w.acklist.Flush(current, w.conn.roundTrip.Timeout())
 }
 
@@ -253,7 +258,7 @@ func (w *ReceivingWorker) Write(seg Segment) error {
 	ackSeg := seg.(*AckSegment)
 	ackSeg.Conv = w.conn.meta.Conversation
 	ackSeg.ReceivingNext = w.nextNumber
-	ackSeg.ReceivingWindow = w.nextNumber + w.windowSize
+	ackSeg.ReceivingWindow = w.nextNumber + w.hWindow() //H
 	ackSeg.Option = 0
 	if w.conn.State() == StateReadyToClose {
 		ackSeg.Option = SegmentOptionClose
