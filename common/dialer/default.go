@@ -582,6 +582,7 @@ func (d *DefaultDialer) trackConn(ctx context.Context, destination M.Socksaddr, 
 		}
 		conn = &udpConn{Conn: conn, rawConn: rawConn}
 	}
+	conn = bufio.HWaitForBuffers(conn) //H: on Apple systems
 	if d.connectionManager != nil {
 		conn = d.connectionManager.TrackConn(conn)
 	}
