@@ -56,7 +56,7 @@ you put a CDN in front of it. Without TLS (or REALITY), the requests are readabl
 - A TLS client without `alpn` offers `h2` and `http/1.1` and speaks HTTP/2, as Xray's client does.
   A uTLS fingerprint offers the browser's `h2` anyway, so a client that spoke HTTP/1.1 there
   failed against a server that picked `h2`. Set `alpn` to `["http/1.1"]` for a server that only
-  speaks HTTP/1.1. REALITY keeps its own ALPN.
+  speaks HTTP/1.1. REALITY keeps its own ALPN. A TLS server without `alpn` offers the same two.
 - XMUX reuses HTTP connections for several proxy connections; the `xmux` options limit how much
   one HTTP connection is reused. By default, as in Xray, every proxy connection goes over one of
   three shared HTTP connections, so a new proxy connection starts without a TCP and TLS handshake.
