@@ -16,6 +16,7 @@ import (
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/common/iponly"
 	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/hiddify/startwait" //H
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/service/oomkiller"
@@ -58,6 +59,7 @@ type ClientEndpoint struct {
 	deviceStarted bool
 	state         atomic.Pointer[clientState]
 	tracker       adapter.StatusTracker //H
+	hStarting     startwait.Window      //H: connections wait for the first session in it
 }
 
 type clientState struct {
@@ -153,6 +155,7 @@ func NewClientEndpoint(ctx context.Context, router adapter.Router, logger log.Co
 func (c *ClientEndpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	switch stage {
 	case adapter.StartStateInitialize:
+		c.hStarting.Open()                                     //H
 		c.deviceOptions.TCPCongestion = c.client.TCPCongestion //H
 		c.deviceOptions.MemoryPressure = oomkiller.MemoryPressure(c.ctx)
 		tunnelDevice, err := device.New(*c.deviceOptions)
@@ -165,6 +168,7 @@ func (c *ClientEndpoint) Start(stage adapter.StartStage, scope *adapter.Scope) e
 		c.deviceOptions = nil
 		scope.Add(c.client.Close)
 	case adapter.StartStatePostStart:
+		c.hStarting.Open() //H
 		c.client.Start()
 	}
 	return nil
@@ -242,7 +246,7 @@ func (c *ClientEndpoint) SetKeepIdleConnections(keep bool) {
 
 func (c *ClientEndpoint) waitReady(ctx context.Context) error {
 	if !c.onDemand {
-		if !c.client.Ready() {
+		if !c.client.Ready() && !c.hStarting.Wait(ctx, c.client.WaitReady) { //H
 			return E.New("endpoint is not ready yet")
 		}
 		return nil

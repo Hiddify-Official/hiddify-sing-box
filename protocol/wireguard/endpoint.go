@@ -18,6 +18,7 @@ import (
 	"github.com/sagernet/sing-box/hiddify/devicelife"   //H
 	"github.com/sagernet/sing-box/hiddify/peerfallback" //H
 	"github.com/sagernet/sing-box/hiddify/peeruser"     //H
+	"github.com/sagernet/sing-box/hiddify/startwait"    //H
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/service/oomkiller"
@@ -84,6 +85,8 @@ type Endpoint struct {
 	onDemand       bool
 	bindAccess     sync.Mutex
 	started        atomic.Bool
+	hStarting      startwait.Window //H: connections wait for hStarted in it
+	hStarted       chan struct{}    //H
 
 	noise        hiddify.FakePacketOptions                   //H: sent before each handshake initiation
 	peerUsers    *peeruser.Users                             //H
@@ -122,6 +125,7 @@ func newEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	ep := &Endpoint{
 		Adapter:        endpoint.NewAdapterWithDialerOptions(C.TypeWireGuard, tag, []string{N.NetworkTCP, N.NetworkUDP, N.NetworkICMP}, options.DialerOptions),
 		ctx:            ctx,
+		hStarted:       make(chan struct{}), //H
 		router:         router,
 		dnsRouter:      service.FromContext[adapter.DNSRouter](ctx),
 		logger:         logger,
@@ -376,6 +380,7 @@ func (w *Endpoint) newLink(wgDevice *wireguard.Device[struct{}]) *udp.Link[struc
 func (w *Endpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	switch stage {
 	case adapter.StartStateInitialize:
+		w.hStarting.Open() //H
 		err := w.initialize()
 		if err != nil {
 			return err
@@ -394,6 +399,7 @@ func (w *Endpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 			}
 		}
 		w.started.Store(true)
+		close(w.hStarted) //H
 		scope.Add(func() error {
 			w.bindAccess.Lock()
 			w.started.Store(false)
@@ -733,7 +739,7 @@ func (w *Endpoint) DialContext(ctx context.Context, network string, destination 
 	case N.NetworkUDP:
 		w.logger.InfoContext(ctx, "outbound packet connection to ", destination)
 	}
-	if !w.started.Load() {
+	if !w.hWaitStarted(ctx) { //H
 		return nil, E.New("WireGuard is not ready yet")
 	}
 	w.resume()
@@ -751,7 +757,7 @@ func (w *Endpoint) DialContext(ctx context.Context, network string, destination 
 
 func (w *Endpoint) ListenPacketWithDestination(ctx context.Context, destination M.Socksaddr) (net.PacketConn, netip.Addr, error) {
 	w.logger.InfoContext(ctx, "outbound packet connection to ", destination)
-	if !w.started.Load() {
+	if !w.hWaitStarted(ctx) { //H
 		return nil, netip.Addr{}, E.New("WireGuard is not ready yet")
 	}
 	w.resume()
