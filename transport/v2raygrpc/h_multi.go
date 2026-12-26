@@ -1,9 +1,8 @@
 package v2raygrpc
 
 import (
-	"slices"
+	"errors"
 
-	"github.com/xtls/xray-core/transport/internet/grpc/encoding"
 	"google.golang.org/grpc"
 )
 
@@ -35,13 +34,7 @@ func (s *hMultiStream) Send(hunk *Hunk) error {
 	return s.SendMsg(hunk)
 }
 
+// Recv is not used: GRPCConn reads the messages itself, those of several pieces too (see h_codec.go).
 func (s *hMultiStream) Recv() (*Hunk, error) {
-	var message encoding.MultiHunk
-	if err := s.RecvMsg(&message); err != nil {
-		return nil, err
-	}
-	if len(message.Data) == 1 {
-		return &Hunk{Data: message.Data[0]}, nil
-	}
-	return &Hunk{Data: slices.Concat(message.Data...)}, nil
+	return nil, errors.ErrUnsupported
 }

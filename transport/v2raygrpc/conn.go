@@ -19,7 +19,7 @@ var _ net.Conn = (*GRPCConn)(nil)
 
 type GRPCConn struct {
 	GunService
-	cache     []byte
+	message   hMessage //H
 	cancel    context.CancelCauseFunc
 	closeOnce sync.Once
 	hRead     *hReader //H: see h_memory.go
@@ -37,20 +37,17 @@ func NewGRPCConn(service GunService, cancel context.CancelCauseFunc) net.Conn {
 }
 
 func (c *GRPCConn) Read(b []byte) (n int, err error) {
-	if len(c.cache) > 0 {
-		n = copy(b, c.cache)
-		c.cache = c.cache[n:]
-		return
-	}
-	hunk, err := c.Recv()
-	err = baderror.WrapGRPC(err)
-	if err != nil {
-		return
-	}
-	c.hRead.received(hunk) //H
-	n = copy(b, hunk.Data)
-	if n < len(hunk.Data) {
-		c.cache = hunk.Data[n:]
+	//H: out of gRPC's buffers, see h_codec.go
+	for n == 0 && len(b) > 0 {
+		n, err = c.message.Read(b)
+		if err != io.EOF {
+			return
+		}
+		err = baderror.WrapGRPC(c.GunService.(grpc.Stream).RecvMsg(&c.message))
+		if err != nil {
+			return
+		}
+		c.hRead.received(c.message.size) //H
 	}
 	return
 }

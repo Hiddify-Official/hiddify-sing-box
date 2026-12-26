@@ -12,7 +12,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
-	"google.golang.org/protobuf/encoding/protowire"
 )
 
 // Where memory is short (iOS), gRPC's receive windows follow what is read, as hiddify/h2window
@@ -95,7 +94,7 @@ func newHReader(stream grpc.ClientStream) (*hReader, error) {
 
 // received is called after each message, as only then grpc-go is done retrying the stream under
 // another ID, or on another connection.
-func (r *hReader) received(hunk *Hunk) {
+func (r *hReader) received(size int) {
 	if r == nil {
 		return
 	}
@@ -110,11 +109,7 @@ func (r *hReader) received(hunk *Hunk) {
 		}
 		r.window, r.id = info.window, hStreamID(r.stream)
 	}
-	size := 5 // of gRPC's own header
-	if len(hunk.Data) > 0 {
-		size += 1 + protowire.SizeBytes(len(hunk.Data))
-	}
-	r.window.Consumed(r.id, size)
+	r.window.Consumed(r.id, 5+size) // with gRPC's own header
 }
 
 // hStreamID is the HTTP/2 stream ID of a client stream, 0 when it is not found. grpc-go has no
