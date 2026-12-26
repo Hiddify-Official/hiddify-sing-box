@@ -32,13 +32,13 @@ func TestH_V2RayTransportXHTTPDefaults(t *testing.T) {
 	require.Equal(t, "X-Padding", xhttp.XPaddingHeader)
 	require.Equal(t, PlacementQueryInHeader, xhttp.XPaddingPlacement)
 	require.Equal(t, "repeat-x", xhttp.XPaddingMethod)
-	require.Equal(t, PlacementBody, xhttp.UplinkDataPlacement)
+	require.Equal(t, PlacementAuto, xhttp.UplinkDataPlacement)
 	require.Equal(t, "POST", xhttp.UplinkHTTPMethod)
 	require.Equal(t, PlacementPath, xhttp.SessionPlacement)
 	require.Equal(t, PlacementPath, xhttp.SeqPlacement)
 	require.Empty(t, xhttp.SessionKey)
 	require.Empty(t, xhttp.SeqKey)
-	require.Empty(t, xhttp.UplinkDataKey)
+	require.Equal(t, "X-Data", xhttp.UplinkDataKey)
 	require.Zero(t, xhttp.UplinkChunkSize)
 	require.NotNil(t, xhttp.Xmux)
 	require.Equal(t, Xbadoption.Range{From: 3, To: 3}, xhttp.Xmux.MaxConnections) // Xray's default
@@ -127,7 +127,6 @@ func TestH_V2RayTransportXHTTPInvalid(t *testing.T) {
 		"get-not-packet-up":      `{"type":"xhttp","mode":"stream-one","x_padding_bytes":"1-2","uplink_http_method":"GET"}`,
 		"session-placement":      `{"type":"xhttp","x_padding_bytes":"1-2","session_placement":"body"}`,
 		"seq-placement":          `{"type":"xhttp","x_padding_bytes":"1-2","seq_placement":"body"}`,
-		"seq-with-session-path":  `{"type":"xhttp","x_padding_bytes":"1-2","seq_placement":"header"}`,
 		"xmux-conflict":          `{"type":"xhttp","x_padding_bytes":"1-2","xmux":{"max_connections":"1-2","max_concurrency":"1-2"}}`,
 		"download-padding":       `{"type":"xhttp","x_padding_bytes":"1-2","download":{"x_padding_bytes":"-5"}}`,
 		"download-host-header":   `{"type":"xhttp","x_padding_bytes":"1-2","download":{"x_padding_bytes":"1-2","headers":{"host":"x"}}}`,
@@ -183,7 +182,7 @@ func TestH_V2RayXHTTPNormalizers(t *testing.T) {
 	require.Equal(t, Xbadoption.Range{From: 20, To: 80}, empty.GetNormalizedScStreamUpServerSecs())
 	require.Equal(t, PlacementPath, empty.GetNormalizedSessionPlacement())
 	require.Equal(t, PlacementPath, empty.GetNormalizedSeqPlacement())
-	require.Equal(t, PlacementBody, empty.GetNormalizedUplinkDataPlacement())
+	require.Equal(t, PlacementAuto, empty.GetNormalizedUplinkDataPlacement())
 	require.Empty(t, empty.GetNormalizedSessionKey())
 	require.Empty(t, empty.GetNormalizedSeqKey())
 	require.NotEmpty(t, empty.GetRequestHeader().Get("User-Agent"))

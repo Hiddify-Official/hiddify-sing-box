@@ -142,15 +142,15 @@ A range field takes a string `"from-to"`, a single number, or `{"from": 1, "to":
 | `x_padding_method` | string | `repeat-x` | `repeat-x` (a run of `X`) or `tokenish` (random base62 text that looks like a token). |
 | `session_placement` | string | `path` | Where the session ID goes: `path`, `query`, `header` or `cookie`. |
 | `session_key` | string | `x_session` (query, cookie), `X-Session` (header) | Name of the session ID's query, header or cookie. |
-| `seq_placement` | string | `path` | Where the packet-up sequence number goes: `path`, `query`, `header` or `cookie`. Must be `path` when `session_placement` is `path`. |
+| `seq_placement` | string | `path` | Where the packet-up sequence number goes: `path`, `query`, `header` or `cookie`. |
 | `seq_key` | string | `x_seq` (query, cookie), `X-Seq` (header) | Name of the sequence number's query, header or cookie. |
-| `uplink_http_method` | string | `POST` | HTTP method of upload requests. `GET` is allowed only in `packet-up`. |
-| `uplink_data_placement` | string | `body` | Where upload data goes: `body`, or `header` / `cookie` (only in `packet-up`). |
+| `uplink_http_method` | string | `POST` | HTTP method of upload requests. `GET` is allowed only in `packet-up`. A server takes any method. |
+| `uplink_data_placement` | string | `auto` | Where upload data goes: `body`, or `header` / `cookie` (only in `packet-up`). `auto` is the body on a client; a server takes the data from any of them (in headers and cookies named by `uplink_data_key`). |
 | `uplink_data_key` | string | `x_data` (cookie), `X-Data` (header) | Name of the header or cookie that carries upload data. |
 | `uplink_chunk_size` | integer | 4096 (header), 3072 (cookie) | Size of each upload data chunk in a header or cookie. At least 64. |
 | `no_grpc_header` | bool | `false` | Do not send `Content-Type: application/grpc` on upload requests. |
 | `no_sse_header` | bool | `false` | Server: do not send `Content-Type: text/event-stream` on download responses. |
-| `sc_max_each_post_bytes` | range | `1000000` | Largest packet-up upload request, in bytes. |
+| `sc_max_each_post_bytes` | range | `1000000`; `4000` on a client that puts the data in headers or cookies | Largest packet-up upload request, in bytes. Servers take about 8 KB of headers. |
 | `sc_min_posts_interval_ms` | range | `30` | Client: least time between two packet-up uploads, in milliseconds. |
 | `sc_max_buffered_posts` | integer | `30` | Server: packet-up uploads kept while waiting for a missing one. |
 | `sc_stream_up_server_secs` | range | `20-80` | Server: how often, in seconds, it sends padding on a stream-up response so proxies keep it open. |

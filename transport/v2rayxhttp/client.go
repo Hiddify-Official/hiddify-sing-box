@@ -200,7 +200,7 @@ func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
 		}
 		return &conn, nil
 	}
-	scMaxEachPostBytes := hMinScMaxEachPostBytes(options.GetNormalizedScMaxEachPostBytes()) //H: was a panic that took the whole app down
+	scMaxEachPostBytes := hMinScMaxEachPostBytes(hPostBytes(options)) //H: was a panic that took the whole app down
 	scMinPostsIntervalMs := options.GetNormalizedScMinPostsIntervalMs()
 	maxUploadSize := scMaxEachPostBytes.Rand()
 	// WithSizeLimit(0) will still allow single bytes to pass, and a lot of

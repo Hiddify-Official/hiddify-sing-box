@@ -207,6 +207,7 @@ const (
 	PlacementQuery         = "query"
 	PlacementPath          = "path"
 	PlacementBody          = "body"
+	PlacementAuto          = "auto" //H: uplink data: a client uses the body, a server takes what comes
 )
 
 func (c V2RayXHTTPOptions) MarshalJSON() ([]byte, error) {
@@ -278,8 +279,8 @@ func checkV2RayXHTTPBaseOptions(mode string, options *V2RayXHTTPBaseOptions) err
 	}
 	switch options.UplinkDataPlacement {
 	case "":
-		options.UplinkDataPlacement = "body"
-	case "body":
+		options.UplinkDataPlacement = PlacementAuto //H: as Xray; a server that takes only the body refused Xray's clients
+	case PlacementAuto, PlacementBody: //H
 	case "cookie", "header":
 		if mode != "packet-up" {
 			return E.New("UplinkDataPlacement can be " + options.UplinkDataPlacement + " only in packet-up mode")
@@ -305,10 +306,7 @@ func checkV2RayXHTTPBaseOptions(mode string, options *V2RayXHTTPBaseOptions) err
 	case "":
 		options.SeqPlacement = "path"
 	case "path":
-	case "cookie", "header", "query":
-		if options.SessionPlacement == "path" {
-			return E.New("SeqPlacement must be path when SessionPlacement is path")
-		}
+	case "cookie", "header", "query": //H: also with the session in the path, as Xray
 	default:
 		return E.New("unsupported seq placement: " + options.SeqPlacement)
 	}
@@ -332,7 +330,7 @@ func checkV2RayXHTTPBaseOptions(mode string, options *V2RayXHTTPBaseOptions) err
 		switch options.UplinkDataPlacement {
 		case "cookie":
 			options.UplinkDataKey = "x_data"
-		case "header":
+		case PlacementAuto, "header": //H
 			options.UplinkDataKey = "X-Data"
 		}
 	}
@@ -465,7 +463,7 @@ func (c *V2RayXHTTPBaseOptions) GetNormalizedSeqPlacement() string {
 
 func (c *V2RayXHTTPBaseOptions) GetNormalizedUplinkDataPlacement() string {
 	if c.UplinkDataPlacement == "" {
-		return PlacementBody
+		return PlacementAuto //H
 	}
 	return c.UplinkDataPlacement
 }

@@ -137,6 +137,9 @@ func (c *DefaultDialerClient) OpenStream(ctx context.Context, url string, sessio
 func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessionId string, seqStr string, body io.Reader, contentLength int64) error {
 	var encodedData string
 	dataPlacement := c.options.GetNormalizedUplinkDataPlacement()
+	if dataPlacement == option.PlacementAuto { //H
+		dataPlacement = option.PlacementBody //H
+	} //H
 	if dataPlacement != option.PlacementBody {
 		data, err := io.ReadAll(body)
 		if err != nil {
