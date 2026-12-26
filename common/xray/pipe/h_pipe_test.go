@@ -1,7 +1,9 @@
 package pipe
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"testing"
 	"time"
@@ -197,4 +199,41 @@ func TestH_PipeReturnAnError(t *testing.T) {
 	r.ReturnAnError(expected)
 	require.ErrorIs(t, r.Recover(), expected)
 	require.NoError(t, r.Recover())
+}
+
+// Records a little larger than one buffer, as VLESS encryption writes them, do not take two buffers
+// each, and a write that waits for room holds nothing of its data.
+func TestH_PipeWriteBytesFillsBuffers(t *testing.T) {
+	const limit, record = 10 * buf.Size, buf.Size + 21
+	reader, writer := New(WithSizeLimit(limit))
+	sent := bytes.Repeat([]byte("0123456789abcdef!"), 20*record/17+1)[:20*record]
+	done := make(chan error, 1)
+	go func() {
+		for rest := sent; len(rest) > 0; rest = rest[record:] {
+			if n, err := writer.WriteBytes(rest[:record], buf.Size); err != nil || n != record {
+				done <- fmt.Errorf("wrote %d: %w", n, err)
+				return
+			}
+		}
+		done <- writer.Close()
+	}()
+	var got []byte
+	for {
+		time.Sleep(5 * time.Millisecond)
+		data, err := reader.ReadMultiBuffer()
+		if err == io.EOF {
+			break
+		}
+		require.NoError(t, err)
+		require.LessOrEqual(t, data.Len(), int32(limit+buf.Size))
+		require.LessOrEqual(t, len(data), int(data.Len())/buf.Size+1)
+		for _, b := range data {
+			got = append(got, b.Bytes()...)
+		}
+		buf.ReleaseMulti(data)
+	}
+	require.NoError(t, <-done)
+	require.True(t, bytes.Equal(sent, got))
+	_, err := writer.WriteBytes([]byte{1}, buf.Size)
+	require.ErrorIs(t, err, io.ErrClosedPipe)
 }
