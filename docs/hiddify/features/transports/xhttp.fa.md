@@ -142,12 +142,15 @@ POST با هدرهای `fetch()` کروم، پدینگ تصادفی با طول 
 | `x_padding_method` | string | `repeat-x` | `repeat-x` (رشته‌ای از `X`) یا `tokenish` (متن تصادفی base62 شبیه توکن). |
 | `session_placement` | string | `path` | جای شناسهٔ نشست: `path`، `query`، `header` یا `cookie`. |
 | `session_key` | string | `x_session` (کوئری، کوکی)، `X-Session` (هدر) | نام کوئری، هدر یا کوکی شناسهٔ نشست. |
+| `session_id_placement`، `session_id_key` | string | — | نام‌های تازهٔ دو گزینهٔ بالا در Xray. |
+| `session_id_table` | string | — | کلاینت: نویسه‌های شناسهٔ نشست، یا نام یک مجموعه: `Base62`، `Alphabet`، `ALPHABET`، `alphabet`، `BASE36`، `base36`، `HEX`، `hex`، `number`. بدون آن شناسه یک UUID است. |
+| `session_id_length` | range | — | کلاینت: طول شناسهٔ نشست. همراه `session_id_table` لازم است. |
 | `seq_placement` | string | `path` | جای شمارهٔ ترتیب packet-up: `path`، `query`، `header` یا `cookie`. |
 | `seq_key` | string | `x_seq` (کوئری، کوکی)، `X-Seq` (هدر) | نام کوئری، هدر یا کوکی شمارهٔ ترتیب. |
 | `uplink_http_method` | string | `POST` | متد HTTP درخواست‌های آپلود. `GET` فقط در `packet-up` مجاز است. سرور هر متدی را می‌پذیرد. |
 | `uplink_data_placement` | string | `auto` | جای دادهٔ آپلود: `body`، یا `header` / `cookie` (فقط در `packet-up`). `auto` در کلاینت همان بدنه است؛ سرور داده را از هر کدام می‌گیرد (در هدرها و کوکی‌هایی با نام `uplink_data_key`). |
 | `uplink_data_key` | string | `x_data` (کوکی)، `X-Data` (هدر) | نام هدر یا کوکی که دادهٔ آپلود را می‌برد. |
-| `uplink_chunk_size` | integer | ۴۰۹۶ (هدر)، ۳۰۷۲ (کوکی) | اندازهٔ هر تکهٔ دادهٔ آپلود در هدر یا کوکی. دست‌کم ۶۴. |
+| `uplink_chunk_size` | range | `3000-4000` (هدر)، `2048-3072` (کوکی) | اندازهٔ هر تکهٔ دادهٔ آپلود در هدر یا کوکی. دست‌کم ۶۴. |
 | `no_grpc_header` | bool | `false` | `Content-Type: application/grpc` را در درخواست‌های آپلود نمی‌فرستد. |
 | `no_sse_header` | bool | `false` | سرور: `Content-Type: text/event-stream` را در پاسخ‌های دانلود نمی‌فرستد. |
 | `sc_max_each_post_bytes` | range | `1000000`؛ `4000` در کلاینتی که داده را در هدر یا کوکی می‌گذارد | بزرگ‌ترین درخواست آپلود packet-up، به بایت. سرورها حدود ۸ کیلوبایت هدر می‌پذیرند. |

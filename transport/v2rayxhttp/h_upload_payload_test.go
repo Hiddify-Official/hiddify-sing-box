@@ -102,3 +102,13 @@ func TestH_XHTTPUploadInHeadersAndCookies(t *testing.T) {
 		}
 	}
 }
+
+// session_id_table and session_id_length make the ID.
+func TestH_XHTTPSessionID(t *testing.T) {
+	options := hOptions(t, `{"mode":"packet-up","path":"/xh","session_id_table":"number","session_id_length":"12-14"}`)
+	for range 20 {
+		require.Regexp(t, `^[0-9]{12,14}$`, hSessionID(&options))
+	}
+	options = hOptions(t, `{"mode":"packet-up","path":"/xh"}`)
+	require.Len(t, hSessionID(&options), 36)
+}

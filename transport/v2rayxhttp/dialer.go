@@ -157,30 +157,22 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessio
 	req.Header = c.options.GetRequestHeader()
 	if dataPlacement != option.PlacementBody {
 		key := c.options.UplinkDataKey
-		chunkSize := int(c.options.UplinkChunkSize)
+		var chunks []string                    //H
+		for rest := encodedData; rest != ""; { //H: of changing sizes, as Xray's
+			size := min(int(max(c.options.UplinkChunkSize.Rand(), 64)), len(rest)) //H
+			chunks, rest = append(chunks, rest[:size]), rest[size:]                //H
+		} //H
 		switch dataPlacement {
 		case option.PlacementHeader:
-			for i := 0; i < len(encodedData); i += chunkSize {
-				end := i + chunkSize
-				if end > len(encodedData) {
-					end = len(encodedData)
-				}
-				chunk := encodedData[i:end]
-				headerKey := fmt.Sprintf("%s-%d", key, i/chunkSize)
-				req.Header.Set(headerKey, chunk)
+			for i, chunk := range chunks { //H
+				req.Header.Set(fmt.Sprintf("%s-%d", key, i), chunk) //H
 			}
 
 			req.Header.Set(key+"-Length", fmt.Sprintf("%d", len(encodedData)))
 			req.Header.Set(key+"-Upstream", "1")
 		case option.PlacementCookie:
-			for i := 0; i < len(encodedData); i += chunkSize {
-				end := i + chunkSize
-				if end > len(encodedData) {
-					end = len(encodedData)
-				}
-				chunk := encodedData[i:end]
-				cookieName := fmt.Sprintf("%s_%d", key, i/chunkSize)
-				req.AddCookie(&http.Cookie{Name: cookieName, Value: chunk})
+			for i, chunk := range chunks { //H
+				req.AddCookie(&http.Cookie{Name: fmt.Sprintf("%s_%d", key, i), Value: chunk}) //H
 			}
 
 			req.AddCookie(&http.Cookie{Name: key + "_upstream", Value: "1"})

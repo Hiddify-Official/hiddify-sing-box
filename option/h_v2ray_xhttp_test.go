@@ -85,7 +85,7 @@ func TestH_V2RayTransportXHTTPPlacementKeys(t *testing.T) {
 	require.Equal(t, "X-Session", xhttp.SessionKey)
 	require.Equal(t, "x_seq", xhttp.SeqKey)
 	require.Equal(t, "x_data", xhttp.UplinkDataKey)
-	require.Equal(t, uint32(3*1024), xhttp.UplinkChunkSize)
+	require.Equal(t, Xbadoption.Range{From: 2048, To: 3072}, xhttp.UplinkChunkSize)
 	require.Equal(t, "X-Session", xhttp.GetNormalizedSessionKey())
 	require.Equal(t, "x_seq", xhttp.GetNormalizedSeqKey())
 
@@ -100,11 +100,11 @@ func TestH_V2RayTransportXHTTPPlacementKeys(t *testing.T) {
 	require.Equal(t, "x_session", xhttp.SessionKey)
 	require.Equal(t, "X-Seq", xhttp.SeqKey)
 	require.Equal(t, "X-Data", xhttp.UplinkDataKey)
-	require.Equal(t, uint32(64), xhttp.UplinkChunkSize)
+	require.Equal(t, Xbadoption.Range{From: 64, To: 64}, xhttp.UplinkChunkSize)
 
 	options, err = hUnmarshalTransport(t, `{"type":"xhttp","mode":"packet-up","x_padding_bytes":"1-2","uplink_data_placement":"header"}`)
 	require.NoError(t, err)
-	require.Equal(t, uint32(4*1024), options.XHTTPOptions.UplinkChunkSize)
+	require.Equal(t, Xbadoption.Range{From: 3000, To: 4000}, options.XHTTPOptions.UplinkChunkSize)
 
 	options, err = hUnmarshalTransport(t, `{"type":"xhttp","x_padding_bytes":"1-2","session_key":"sid","session_placement":"query"}`)
 	require.NoError(t, err)
@@ -279,5 +279,31 @@ func TestH_V2RayTransportXHTTPH2Params(t *testing.T) {
 		require.ErrorContains(t, err, "h2_params", wrong)
 		_, err = hUnmarshalTransport(t, `{"type":"xhttp","download":{"h2_params":`+wrong+`}}`)
 		require.ErrorContains(t, err, "h2_params", wrong)
+	}
+}
+
+// What a share link of Xray 26.12.22 has, after hiddify-core turned its names into snake case.
+func TestH_V2RayTransportXHTTPSessionID(t *testing.T) {
+	t.Parallel()
+	options, err := hUnmarshalTransport(t, `{"type":"xhttp","mode":"packet-up","session_id_placement":"cookie","session_id_key":"sid",
+		"session_id_table":"Base62","session_id_length":"8-12","uplink_data_placement":"header","uplink_chunk_size":"100-200"}`)
+	require.NoError(t, err)
+	xhttp := options.XHTTPOptions
+	require.Equal(t, "cookie", xhttp.GetNormalizedSessionPlacement())
+	require.Equal(t, "sid", xhttp.GetNormalizedSessionKey())
+	require.Len(t, xhttp.SessionIDLetters(), 62)
+	require.Equal(t, Xbadoption.Range{From: 100, To: 200}, xhttp.UplinkChunkSize)
+	content, err := json.Marshal(options)
+	require.NoError(t, err)
+	decoded, err := hUnmarshalTransport(t, string(content))
+	require.NoError(t, err)
+	require.Equal(t, options, decoded)
+
+	for _, invalid := range []string{
+		`"session_id_table":"hex"`, `"session_id_table":"hex","session_id_length":"2-4"`,
+		`"session_id_table":"آب","session_id_length":40`, `"session_id_placement":"body"`,
+	} {
+		_, err = hUnmarshalTransport(t, `{"type":"xhttp",`+invalid+`}`)
+		require.Error(t, err, invalid)
 	}
 }
