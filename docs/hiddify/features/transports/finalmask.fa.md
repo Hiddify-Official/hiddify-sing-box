@@ -48,8 +48,8 @@
   کار نکنند.
 - ورودی‌ها هم `finalmask` می‌گیرند، با همان JSON کلاینت‌هایشان، هیدیفای یا Xray: ماسک‌های `udp` روی سوکت
   می‌نشینند و ماسک‌های `tcp` روی هر اتصال پذیرفته‌شده. به جای `proxy-protocol` گزینهٔ `proxy_protocol` ورودی را
-  بگذارید. endpoint ‏WireGuard یا AmneziaWG ماسک‌ها را فقط برای رسیدن به peerهایش به کار می‌برد: با آن‌ها روی `listen_port`
-  گوش نمی‌دهد.
+  بگذارید. endpoint ‏WireGuard با `listen_port` ماسک‌ها را روی همان پورت دارد، برای بسته‌های همهٔ peerهایش. endpoint
+  ‏AmneziaWG ماسک‌ها را فقط برای رسیدن به peerهایش به کار می‌برد.
 - ماسک‌ها همان کد Xray-core هستند (از Xray-core v26.12.22)، جز `merge` و `oob` که از Xray-core
   نسخهٔ patterniha آمده‌اند؛ رفتار و تنظیمات آن‌ها از مستندات `finalmask` در Xray پیروی می‌کند. ماسک
   `filter` در Xray که فقط برای ورودی است در دسترس نیست.

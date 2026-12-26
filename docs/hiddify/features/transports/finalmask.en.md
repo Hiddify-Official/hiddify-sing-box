@@ -48,8 +48,9 @@ DNS resolvers and `turn` through a relay, so the server's own address is never c
   system's own network, so they may not work while a TUN takes all traffic.
 - Inbounds take `finalmask` too, with the same JSON as their clients, Hiddify's or Xray's: the `udp`
   masks go on the socket and the `tcp` masks on each accepted connection. `proxy-protocol` is the
-  inbound's `proxy_protocol` option instead. A WireGuard or AmneziaWG endpoint uses the masks to reach its
-  peers only: with them it does not listen on its `listen_port`.
+  inbound's `proxy_protocol` option instead. A WireGuard endpoint with a `listen_port`
+  has them on that port, for the packets of all its peers. An AmneziaWG endpoint uses the masks to reach its
+  peers only.
 - The masks are Xray-core's own code (from Xray-core v26.12.22), except `merge` and `oob`, which
   come from patterniha's Xray-core; their behavior and settings follow Xray's documentation for
   `finalmask`. Xray's inbound-only `filter` mask is not available.

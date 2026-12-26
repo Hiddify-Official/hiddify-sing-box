@@ -16,6 +16,7 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/experimental/deprecated"
 	"github.com/sagernet/sing-box/hiddify/devicelife"   //H
+	"github.com/sagernet/sing-box/hiddify/finalmask"    //H
 	"github.com/sagernet/sing-box/hiddify/peerfallback" //H
 	"github.com/sagernet/sing-box/hiddify/peeruser"     //H
 	"github.com/sagernet/sing-box/hiddify/startwait"    //H
@@ -94,6 +95,7 @@ type Endpoint struct {
 	hClosed      atomic.Bool                                 //H
 	linkFailedAt atomic.Int64                                //H: see h_link_retry.go
 	detour       *detourDialer                               //H: nil without a detour, see h_detour.go
+	masks        *finalmask.Masks                            //H: of the port it listens on, see h_masked_listener.go
 	mtuDiscovery bool                                        //H
 	mtuProbe     *mtuProber                                  //H: nil without MTU discovery, see h_mtu_discovery.go
 	fallbackTo   []netip.AddrPort                            //H: the only peer's other addresses, see h_peer_fallback.go
@@ -143,9 +145,6 @@ func newEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	}
 	// H: let the kernel fragment WireGuard's UDP, as official WireGuard does; with DF a packet
 	// larger than the path MTU (a tunnel inside another tunnel) is dropped
-	if options.ListenPort != 0 && options.FinalMask != nil { //H
-		logger.Warn("with finalmask the endpoint does not listen on listen_port: it reaches its peers, and they do not reach it") //H
-	} //H
 	options.UDPFragmentDefault = true //H
 	outboundDialer, err := dialer.NewWithOptions(dialer.Options{
 		Context: ctx,
@@ -159,7 +158,13 @@ func newEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		return nil, err
 	}
 	ep.outboundDialer = outboundDialer
-	if options.Detour.Tag == "" && options.FinalMask == nil { //H: a finalmask is the outbound dialer's
+	if options.Detour.Tag == "" && options.ListenPort != 0 { //H: see h_masked_listener.go
+		ep.masks, err = finalmask.Build(options.FinalMask) //H
+		if err != nil {                                    //H
+			return nil, E.Cause(err, "finalmask") //H
+		} //H
+	} //H
+	if options.Detour.Tag == "" && (options.FinalMask.IsEmpty() || ep.masks != nil) { //H: a finalmask is the outbound dialer's without a port
 		ep.udpDialer, err = dialer.NewDefault(ctx, options.DialerOptions)
 		if err != nil {
 			return nil, err
@@ -360,6 +365,9 @@ func (w *Endpoint) newLink(wgDevice *wireguard.Device[struct{}]) *udp.Link[struc
 		return udp.NewDetourLink(w.ctx, wgDevice, options, w.detour) //H
 	}
 	options.Listener = w.udpDialer
+	if w.masks != nil { //H
+		options.Listener = &maskedListener{w.udpDialer, w.masks} //H
+	} //H
 	powerManager := service.FromContext[*powerreport.Manager](w.ctx)
 	if powerManager != nil {
 		recorder := powerManager.Recorder()

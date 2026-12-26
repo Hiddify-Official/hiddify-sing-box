@@ -4,6 +4,7 @@ package box_test
 
 import (
 	"context"
+	"io"
 	"net"
 	"strconv"
 	"testing"
@@ -95,4 +96,39 @@ func TestH_WireGuardEndpointFinalMask(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 148, n, "unmasked packet from %s", addr)
 	require.Equal(t, byte(1), buf[0])
+}
+
+// An endpoint with a port and a mask is reached by its peers. It did not listen at all.
+func TestH_WireGuardFinalMaskServer(t *testing.T) {
+	const udpMask = `{"udp":[{"type":"salamander","settings":{"password":"secret"}}]}`
+	serverKey, err := wgtypes.GeneratePrivateKey()
+	require.NoError(t, err)
+	clientKey, err := wgtypes.GeneratePrivateKey()
+	require.NoError(t, err)
+	echo := M.ParseSocksaddr(hStartEcho(t))
+	port := hJuicityFreePort(t)
+	hStartInteropBox(t, `{"log": {"disabled": true}, "outbounds": [{"type": "direct", "tag": "direct"}],
+		"endpoints": [{"type": "wireguard", "tag": "wg", "address": ["10.7.0.1/32"], "private_key": "`+serverKey.String()+`", "listen_port": `+strconv.Itoa(port)+`,
+			"finalmask": `+udpMask+`, "peers": [{"public_key": "`+clientKey.PublicKey().String()+`", "allowed_ips": ["10.7.0.2/32"]}]}],
+		"route": {"rules": [{"action": "route-options", "override_address": "127.0.0.1"}]}}`, nil)
+	ctx := include.Context(context.Background())
+	options, err := json.UnmarshalExtendedContext[option.Options](ctx, []byte(`{"log": {"disabled": true},
+		"endpoints": [{"type": "wireguard", "tag": "wg", "address": ["10.7.0.2/32"], "private_key": "`+clientKey.String()+`", "finalmask": `+udpMask+`,
+			"peers": [{"address": "127.0.0.1", "port": `+strconv.Itoa(port)+`, "public_key": "`+serverKey.PublicKey().String()+`", "allowed_ips": ["0.0.0.0/0"]}]}]}`))
+	require.NoError(t, err)
+	client, err := box.New(box.Options{Context: ctx, Options: options})
+	require.NoError(t, err)
+	defer client.Close()
+	require.NoError(t, client.Start())
+	endpoint, _ := client.Endpoint().Get("wg")
+	dialCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, err := endpoint.DialContext(dialCtx, N.NetworkTCP, M.ParseSocksaddrHostPort("10.99.99.1", echo.Port))
+	require.NoError(t, err)
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	_, err = conn.Write([]byte("ping"))
+	require.NoError(t, err)
+	_, err = io.ReadFull(conn, make([]byte, 4))
+	require.NoError(t, err)
 }
