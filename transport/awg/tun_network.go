@@ -12,6 +12,7 @@ import (
 	"github.com/sagernet/sing-box/hiddify/devicelife"
 	_ "github.com/sagernet/sing-box/hiddify/h2window/tunroom" //H: shares the memory
 	"github.com/sagernet/sing-box/hiddify/mtusearch"
+	"github.com/sagernet/sing-box/hiddify/tcpcc"
 	tun "github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing-tun/gtcpip/header"
 	"github.com/sagernet/sing/common/buf"
@@ -62,6 +63,8 @@ func newNetworkTun(ctx context.Context, logger logger.ContextLogger, opts Device
 		Tun:        t.memoryTun,
 		TunOptions: tun.Options{MTU: opts.MTU},
 		Logger:     logger,
+
+		TCPCongestionControl: tcpcc.Default, // as the other tunnels, see transport/device
 	}
 	if opts.Server != nil {
 		server := opts.Server()

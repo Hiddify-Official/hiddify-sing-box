@@ -1,4 +1,6 @@
-//go:build go1.27 && !http2legacy && badlinkname
+//H: tfogo_checklinkname0 also says that the build has -checklinkname=0; hiddify-core sets only that tag.
+
+//go:build go1.27 && !http2legacy && (badlinkname || tfogo_checklinkname0)
 
 package http
 

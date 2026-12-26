@@ -73,6 +73,7 @@ func NewServer(options ServerOptions) *Server {
 			MaxUploadBufferPerConnection: int32(min(options.HTTP2Options.ConnectionReceiveWindow.Value(), math.MaxInt32)),
 			MaxUploadBufferPerStream:     int32(min(options.HTTP2Options.StreamReceiveWindow.Value(), math.MaxInt32)),
 		}
+		hServerWindows(server.http2Server) //H
 		if options.HTTP2Options.IdleTimeout > 0 {
 			server.http2Server.IdleTimeout = time.Duration(options.HTTP2Options.IdleTimeout)
 		}
