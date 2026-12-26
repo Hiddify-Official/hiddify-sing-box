@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -108,8 +109,49 @@ func TestH_HTTP1LostUploadIsSentAgain(t *testing.T) {
 	}()
 	dead, err := net.Dial("tcp", listener.Addr().String())
 	require.NoError(t, err)
-	client.hUploads.put(hNewUploadConn(dead))
+	client.hUploads.put(hNewUploadConn(dead, &client.hUploads))
 	err = client.PostPacket(context.Background(), "http://"+address.String()+"/xh/session/0", "session", "0", bytes.NewReader([]byte("x")), 1)
 	require.NoError(t, err)
 	require.EqualValues(t, 1, uploads.Load())
+}
+
+// Not more than hUploadWindow is under way, and a small upload does not wait behind a big one.
+func TestH_HTTP1UploadWindow(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer listener.Close()
+	var dials atomic.Int32
+	accepted := make(chan net.Conn, 100)
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go io.Copy(io.Discard, conn) // takes everything, answers nothing
+			accepted <- conn
+		}
+	}()
+	client := hDialerClient(t, "1.1")
+	client.dialUploadConn = func(ctx context.Context) (net.Conn, error) {
+		dials.Add(1)
+		return net.Dial("tcp", listener.Addr().String())
+	}
+	defer client.Close()
+	url := "http://" + listener.Addr().String() + "/xh/session/0"
+	var wrote atomic.Int32
+	post := func(size int) {
+		ctx := httptrace.WithClientTrace(context.Background(), &httptrace.ClientTrace{WroteRequest: func(httptrace.WroteRequestInfo) { wrote.Add(1) }})
+		client.PostPacket(ctx, url, "session", "0", bytes.NewReader(make([]byte, size)), int64(size))
+	}
+	for range 10 {
+		go post(500_000)
+		time.Sleep(20 * time.Millisecond)
+	}
+	require.EqualValues(t, 4, wrote.Load(), "the window has room for four")
+	require.EqualValues(t, 4, dials.Load(), "each has a connection of its own")
+	conn := <-accepted
+	conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"))
+	require.Eventually(t, func() bool { return wrote.Load() == 5 }, 2*time.Second, 10*time.Millisecond, "an answer makes room")
+	require.EqualValues(t, 4, dials.Load(), "in the connection that is free")
 }

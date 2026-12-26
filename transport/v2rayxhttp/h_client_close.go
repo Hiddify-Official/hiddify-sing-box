@@ -127,7 +127,7 @@ func hWarmUpload(ctx context.Context, client DialerClient) {
 			c.warm.CompareAndSwap(warm, nil)
 			return // the upload dials for itself, and reports the error
 		}
-		warm.conn.Store(hNewUploadConn(conn))
+		warm.conn.Store(hNewUploadConn(conn, &c.hUploads))
 	}()
 }
 
