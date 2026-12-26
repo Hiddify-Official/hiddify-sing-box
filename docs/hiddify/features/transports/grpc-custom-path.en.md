@@ -27,8 +27,9 @@ TLS.
 - `/<service>/<stream>`: everything between the first `/` and the last `/` is the service, and
   the part after the last `/` is the stream. `/my/path/Tun` is service `my/path`, stream `Tun`.
 - Xray's server form `/<service>/<stream>|<multi stream>` also names the stream of Xray's multi
-  mode, which sing-box does not use; the part after `|` is ignored. So a server can use the same
-  value as an Xray server, such as `/my/path/Tun|TunMulti`.
+  mode, so a server can use the same value as an Xray server, such as `/my/path/Tun|TunMulti`. Our
+  server takes Xray clients in that mode (`"multiMode": true`) there, and with a plain name at
+  `/<service_name>/TunMulti`. Our client does not use the mode and ignores the part after `|`.
 - Each path segment is URL-escaped, as in Xray.
 - A name without a leading `/` is the service and the stream is `Tun`, as before.
 - Both gRPC implementations read the name the same way: the full gRPC one (in builds with the
@@ -73,7 +74,7 @@ or a reverse proxy that compares the two can see.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `service_name` | string | `""` | A plain name (the path is `/<name>/Tun`), or a custom path `/<service>/<stream>`, optionally followed by `\|<multi stream>` (ignored). |
+| `service_name` | string | `""` | A plain name (the path is `/<name>/Tun`), or a custom path `/<service>/<stream>`, optionally followed by `\|<multi stream>` (for Xray clients in multi mode; a client ignores it). |
 
 Client and server must give the same path. Tested in both directions, with both
 implementations, against Xray 26.10.21 and 26.3.27.

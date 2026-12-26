@@ -47,8 +47,8 @@ func NewServer(ctx context.Context, logger logger.ContextLogger, options option.
 		}))
 	}
 	server := &Server{ctx, logger, handler, grpc.NewServer(serverOptions...)}
-	serviceName, streamName := grpcname.Names(options.ServiceName)                     //H: Xray's custom paths
-	RegisterGunServiceCustomNameServer(server.server, server, serviceName, streamName) //H
+	serviceName, streamName := grpcname.Names(options.ServiceName)                                             //H: Xray's custom paths
+	hRegisterServer(server.server, server, serviceName, streamName, grpcname.MultiStream(options.ServiceName)) //H
 	return server, nil
 }
 

@@ -38,3 +38,35 @@ func TestH_XrayVMessTLS(t *testing.T) {
 		})
 	}
 }
+
+// An Xray client in gRPC's multi mode.
+func TestH_XrayGRPCMultiMode(t *testing.T) {
+	echoAddress := hStartEcho(t)
+	for _, binary := range hXrayBinaries(t) {
+		version := hXrayVersion(t, binary)
+		for _, names := range [][2]string{{"TunService", "TunService"}, {"/my/path/TunMulti", "/my/path/Tun|TunMulti"}} {
+			t.Run(version+"/"+names[1], func(t *testing.T) {
+				hXrayClientToBox(t, binary, echoAddress, "vless", `"id": "`+hInteropUUID+`", "encryption": "none"`, `"uuid": "`+hInteropUUID+`"`,
+					`"network": "grpc", "grpcSettings": {"serviceName": "`+names[0]+`", "multiMode": true}`, `, "transport": {"type": "grpc", "service_name": "`+names[1]+`"}`)
+			})
+		}
+	}
+}
+
+func hXrayClientToBox(t *testing.T, binary string, echoAddress string, protocol string, xraySettings string, singBoxUser string, stream string, singBoxMore string) {
+	serverPort := hFreeTCPPort(t)
+	hStartInteropBox(t, `{
+		"log": {"disabled": true},
+		"inbounds": [{"type": "`+protocol+`", "listen": "127.0.0.1", "listen_port": `+strconv.Itoa(serverPort)+`,
+			"users": [{`+singBoxUser+`}]`+singBoxMore+`}],
+		"outbounds": [{"type": "direct"}]
+	}`, nil)
+	socksPort := hFreeTCPPort(t)
+	hStartXray(t, binary, `{
+		"log": {"loglevel": "warning"},
+		"inbounds": [{"listen": "127.0.0.1", "port": `+strconv.Itoa(socksPort)+`, "protocol": "socks", "settings": {"udp": false}}],
+		"outbounds": [{"protocol": "`+protocol+`", "settings": {"address": "127.0.0.1", "port": `+strconv.Itoa(serverPort)+`, `+xraySettings+`},
+			"streamSettings": {`+stream+`}}]
+	}`, socksPort)
+	hEchoThroughSOCKS(t, socksPort, echoAddress)
+}
