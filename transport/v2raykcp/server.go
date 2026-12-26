@@ -39,7 +39,7 @@ type Server struct {
 
 	access   sync.Mutex
 	listener net.PacketConn
-	sessions map[sessionID]*kcp.Connection
+	sessions map[sessionID]*serverSession
 }
 
 func NewServer(ctx context.Context, logger logger.ContextLogger, options option.V2RayKCPOptions, tlsConfig tls.ServerConfig, handler adapter.V2RayServerTransportHandler) (adapter.V2RayServerTransport, error) {
@@ -53,7 +53,7 @@ func NewServer(ctx context.Context, logger logger.ContextLogger, options option.
 		config:    config,
 		tlsConfig: tlsConfig,
 		handler:   handler,
-		sessions:  make(map[sessionID]*kcp.Connection),
+		sessions:  make(map[sessionID]*serverSession),
 	}, nil
 }
 
@@ -98,16 +98,16 @@ func (s *Server) readLoop(listener net.PacketConn) {
 				continue
 			}
 			writer := &sessionWriter{server: s, id: id, listener: listener, destination: addr}
-			session = kcp.NewConnection(kcp.ConnMetadata{
+			session = newServerSession(kcp.NewConnection(kcp.ConnMetadata{
 				LocalAddr:    listener.LocalAddr(),
 				RemoteAddr:   addr,
 				Conversation: id.conversation,
-			}, writer, writer, s.config)
+			}, writer, writer, s.config))
 			s.sessions[id] = session
-			go s.handle(session, source)
+			go s.handle(session.Connection, source)
 		}
 		s.access.Unlock()
-		session.Input(segments)
+		session.push(segments)
 	}
 }
 
@@ -128,8 +128,12 @@ func (s *Server) handle(session *kcp.Connection, source netip.AddrPort) {
 
 func (s *Server) remove(id sessionID) {
 	s.access.Lock()
+	session := s.sessions[id]
 	delete(s.sessions, id)
 	s.access.Unlock()
+	if session != nil {
+		close(session.closed)
+	}
 }
 
 func (s *Server) Close() error {
@@ -137,7 +141,7 @@ func (s *Server) Close() error {
 	listener := s.listener
 	sessions := make([]*kcp.Connection, 0, len(s.sessions))
 	for _, session := range s.sessions {
-		sessions = append(sessions, session)
+		sessions = append(sessions, session.Connection)
 	}
 	s.access.Unlock()
 	for _, session := range sessions {
