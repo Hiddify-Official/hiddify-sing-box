@@ -51,6 +51,9 @@ type MasterDNSOptions struct {
 	// UploadCompression and DownloadCompression are off, zstd, lz4 or zlib.
 	UploadCompression   string `json:"upload_compression,omitempty"`
 	DownloadCompression string `json:"download_compression,omitempty"`
+	// NameEncoding writes the queries' names in "base36" (default, what every server reads) or
+	// "base32" (letters and 2-7), which a server built from hiddify/MasterDnsVPN reads too.
+	NameEncoding string `json:"name_encoding,omitempty"`
 	// BaseEncode asks the server for base64 answers, for resolvers that damage binary records.
 	BaseEncode bool `json:"base_encode,omitempty"`
 

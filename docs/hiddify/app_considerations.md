@@ -4,6 +4,10 @@ What hiddify-app and hiddify-core need to change or know because of the v5 work 
 hiddify-sing-box. Each item says what changed in the core, and what the app or hiddify-core should
 do about it. Items marked **Required** break or misbehave until they are handled.
 
+## DNS tunnels
+
+- **The smart pool is on by default for DNSTT and MasterDNS too.** ray2sing in hiddify-core turns `smart_pool=0` (`smart-pool=0` of a dnstt link) into no `smart_pool` at all, which now means on: it should set `{"enabled": false}`, as it does for Soar. `name_encoding` of the `masterdns` outbound needs a link parameter there. See [MasterDNS](features/protocols/masterdns.en.md) and [DNSTT](features/protocols/dnstt.en.md).
+
 ## Clock
 
 - **`ntp.background` (hiddify-app#3013).** The time server is asked after the start, and the correction is kept in the cache file. hiddify-core sets it with `ntp.fallback_servers`. A new correction needs no reload or restart: the outbounds are tested again. The app has nothing to do. See [Background clock](features/background-clock.en.md).

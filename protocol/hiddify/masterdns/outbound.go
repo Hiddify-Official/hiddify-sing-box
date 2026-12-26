@@ -131,7 +131,8 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if len(options.Resolvers) == 0 {
 		return nil, E.New("resolvers is required: at least one DNS resolver, such as 8.8.8.8")
 	}
-	if !options.SmartPool.IsEnabled() {
+	smartPool := usePool(options)
+	if !smartPool {
 		if dnspool.HasAuto(options.Resolvers) {
 			return nil, E.New("resolvers \"auto\" (the built-in list) needs smart_pool: true, the MasterDnsVPN client cannot test thousands of resolvers itself")
 		}
@@ -142,7 +143,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		}
 	}
 	var candidates []dnspool.Candidate
-	if options.SmartPool.IsEnabled() {
+	if smartPool {
 		candidates = dnspool.ExpandWith(options.Resolvers, options.SmartPool.DiscoveryOptions())
 		for _, candidate := range candidates {
 			if candidate.Auto {
@@ -159,6 +160,14 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	}
 	if encryption != mdns.EncryptionNone && options.Key == "" {
 		return nil, E.New("key is required: the server's encryption key (encrypt_key.txt)")
+	}
+	var base32Names bool
+	switch strings.ToLower(options.NameEncoding) {
+	case "", "base36":
+	case "base32":
+		base32Names = true
+	default:
+		return nil, E.New("name_encoding must be base36 or base32, not ", strconv.Quote(options.NameEncoding))
 	}
 	balancing, err := parseBalancing(options.Balancing)
 	if err != nil {
@@ -197,7 +206,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	}
 
 	resolvers := []string(options.Resolvers)
-	if options.SmartPool.IsEnabled() {
+	if smartPool {
 		poolOptions := dnspool.PoolOptionsFrom(options.SmartPool)
 		dial, err := dnspool.DialFunc(ctx, options.DialerOptions, poolOptions.QueriesPerSocket)
 		if err != nil {
@@ -226,6 +235,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		EncryptionMethod: encryption,
 		EncryptionKey:    options.Key,
 		Mode:             options.Mode,
+		Base32Names:      base32Names,
 		LogLevel:         options.LogLevel,
 		Log:              out.logLine,
 		SocketControl:    controlFunc(socketControl),

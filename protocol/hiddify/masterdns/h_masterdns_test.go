@@ -61,8 +61,8 @@ func TestH_MasterDNSNewOutboundValidation(t *testing.T) {
 		"domains":   func(o *option.MasterDNSOptions) { o.Domains = nil },
 		"resolvers": func(o *option.MasterDNSOptions) { o.Resolvers = nil },
 		"resolver":  func(o *option.MasterDNSOptions) { o.Resolvers = []string{"not an ip"} },
-		"doh":       func(o *option.MasterDNSOptions) { o.Resolvers = []string{"https://dns.google/dns-query"} },
-		"auto":      func(o *option.MasterDNSOptions) { o.Resolvers = []string{"auto"} },
+		"doh":       func(o *option.MasterDNSOptions) { o.Resolvers, o.SmartPool = []string{"https://dns.google/dns-query"}, &option.SmartPoolOptions{} },
+		"auto":      func(o *option.MasterDNSOptions) { o.Resolvers, o.SmartPool = []string{"auto"}, &option.SmartPoolOptions{} },
 		"pool cidr": func(o *option.MasterDNSOptions) {
 			o.SmartPool = &option.SmartPoolOptions{Enabled: true}
 			o.Resolvers = []string{"10.0.0.0/30"}
