@@ -155,6 +155,7 @@ func (d *Device) WaitHandshake(ctx context.Context, wait time.Duration) bool {
 
 // noteHeard tells WaitHandshake that a packet came.
 func (b *bind_adapter) noteHeard() {
+	b.silence.heard()
 	select {
 	case b.heard <- struct{}{}:
 	default:

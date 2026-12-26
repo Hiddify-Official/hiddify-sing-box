@@ -39,6 +39,7 @@ type bind_adapter struct {
 	conns    uint64               //H: see connection in h_handshake.go
 	connsAt  time.Time            //H: when it was made
 	heard    chan struct{}        //H: a packet came, see WaitHandshake
+	silence  hSilence             //H: see h_silence.go
 }
 
 func newBind(ctx context.Context, dial N.Dialer, peer netip.AddrPort, reserved *Reserved) conn.Bind {
@@ -152,6 +153,7 @@ func (b *bind_adapter) Send(bufs [][]byte, ep conn.Endpoint) error {
 			return err
 		}
 	}
+	b.silence.sent(bufs) //H
 
 	return nil
 }
