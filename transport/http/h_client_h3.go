@@ -7,13 +7,20 @@ import (
 	"errors"
 
 	"github.com/sagernet/quic-go"
+	"github.com/sagernet/sing-box/hiddify/quicsilence"
+	E "github.com/sagernet/sing/common/exceptions"
 )
 
 // http3RequestDatagramStream is a client's tunnel over HTTP/3: an error that says the server or
 // the path is gone is ErrHTTP3Unavailable, so the MASQUE client falls back to HTTP over TCP.
 type http3RequestDatagramStream struct {
 	datagramStream
+	conn *quic.Conn
 }
+
+// errSilent ends a tunnel whose server does not answer any more. All connections in it would hang
+// with it until QUIC gives up, 30 seconds; a new tunnel takes them over.
+var errSilent = E.New("the server does not answer any more")
 
 func (s *http3RequestDatagramStream) wrapError(err error) error {
 	if err == nil || s.closed.Load() {
@@ -41,6 +48,9 @@ func (s *http3RequestDatagramStream) Write(p []byte) (int, error) {
 }
 
 func (s *http3RequestDatagramStream) SendDatagram(payload []byte) error {
+	if quicsilence.Leave(s.conn) {
+		return errSilent
+	}
 	err := s.datagramStream.SendDatagram(payload)
 	if err == nil || errors.Is(err, ErrDatagramUnsupported) {
 		return err

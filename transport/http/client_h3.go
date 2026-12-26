@@ -18,7 +18,8 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/httpclient"
 	C "github.com/sagernet/sing-box/constant"
-	"github.com/sagernet/sing-box/hiddify/quicbbr" //H
+	"github.com/sagernet/sing-box/hiddify/quicbbr"     //H
+	"github.com/sagernet/sing-box/hiddify/quicsilence" //H
 	"github.com/sagernet/sing-quic"
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
@@ -49,6 +50,7 @@ type http3ClientImpl struct {
 }
 
 type http3Conn struct {
+	quic *quic.Conn //H
 	*http3.ClientConn
 	streams  int
 	rotateAt time.Time
@@ -94,6 +96,11 @@ func (c *http3ClientImpl) acquire(ctx context.Context) (*http3Conn, error) {
 	for {
 		c.access.Lock()
 		if conn := c.conn; conn != nil && conn.Context().Err() == nil {
+			if quicsilence.Leave(conn.quic) { //H
+				c.retire()        //H
+				c.access.Unlock() //H
+				continue          //H
+			} //H
 			if conn.rotateAt.IsZero() || time.Now().Before(conn.rotateAt) {
 				conn.streams++
 				c.access.Unlock()
@@ -153,7 +160,7 @@ func (c *http3ClientImpl) dialConn(ctx context.Context, offer *dialOffer) (*http
 		quicConn.CloseWithError(0, "")
 		return nil, net.ErrClosed
 	}
-	c.conn = &http3Conn{ClientConn: c.transport.NewClientConn(quicConn), streams: 1}
+	c.conn = &http3Conn{ClientConn: c.transport.NewClientConn(quicConn), streams: 1, quic: quicConn} //H
 	if c.rotationInterval > 0 {
 		c.conn.rotateAt = time.Now().Add(c.rotationInterval)
 	}
@@ -349,7 +356,7 @@ func (c *http3ClientImpl) OpenTunnel(ctx context.Context, request *ClientTunnelR
 		http3DatagramStream: stream,
 		datagramsEnabled:    conn.Settings().EnableDatagrams,
 		onClose:             func() { c.release(conn, keepSession) },
-	}}, nil //H
+	}, conn.quic}, nil //H
 }
 
 func (c *http3ClientImpl) CloseIdleConnections() {
