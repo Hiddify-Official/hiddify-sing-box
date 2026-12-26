@@ -29,6 +29,7 @@ func (sw *SendingWindow) Release() {
 	}
 	for sw.cache.Len() > 0 {
 		seg := sw.cache.Front().Value.(*DataSegment)
+		waiting.Add(-held(seg)) //H
 		seg.Release()
 		sw.cache.Remove(sw.cache.Front())
 	}
@@ -48,6 +49,7 @@ func (sw *SendingWindow) Push(number uint32, b *buf.Buffer) {
 	seg.payload = b
 
 	sw.cache.PushBack(seg)
+	waiting.Add(held(seg)) //H
 }
 
 func (sw *SendingWindow) FirstNumber() uint32 {
@@ -60,6 +62,7 @@ func (sw *SendingWindow) Clear(una uint32) {
 		if seg.Number >= una {
 			break
 		}
+		waiting.Add(-held(seg)) //H
 		seg.Release()
 		sw.cache.Remove(sw.cache.Front())
 	}
@@ -141,6 +144,7 @@ func (sw *SendingWindow) Remove(number uint32) bool {
 			if sw.totalInFlightSize > 0 {
 				sw.totalInFlightSize--
 			}
+			waiting.Add(-held(seg)) //H
 			seg.Release()
 			sw.cache.Remove(e)
 			return true
@@ -265,7 +269,7 @@ func (w *SendingWorker) Push(b *buf.Buffer) bool {
 		return false
 	}
 
-	if w.window.Len() > w.windowSize {
+	if w.window.Len() > w.windowSize || !mayWait(w.window.Len()) { //H
 		return false
 	}
 
