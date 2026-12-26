@@ -3,7 +3,9 @@
 package v2raykcp
 
 import (
+	"github.com/sagernet/sing-box/hiddify/h2window"
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
 
 	"github.com/sagernet/sing-box/transport/v2raykcp/kcp"
@@ -19,6 +21,12 @@ func newConfig(options option.V2RayKCPOptions) (*kcp.Config, error) {
 		CwndMultiplier:   1,
 		MaxSendingWindow: 2 * 1024 * 1024,
 	}
+	small := common.LowMemory || h2window.Enabled
+	if small {
+		// Each connection may fill its window: with 2 MB, eight uploads took 16 of the 50 MB of iOS's VPN, and
+		// the core ended every connection to survive. This is still 70 Mbit/s for each at 60 ms.
+		config.MaxSendingWindow = 512 * 1024
+	}
 	if options.MTU != 0 {
 		config.Mtu = options.MTU
 	}
@@ -30,6 +38,10 @@ func newConfig(options option.V2RayKCPOptions) (*kcp.Config, error) {
 	}
 	if options.DownlinkCapacity != 0 {
 		config.DownlinkCapacity = options.DownlinkCapacity
+	}
+	if small {
+		// That much, for 50 ms, may wait here to be read: 5 MB for each connection with a capacity of 100.
+		config.DownlinkCapacity = min(config.DownlinkCapacity, 20)
 	}
 	if options.CwndMultiplier != 0 {
 		config.CwndMultiplier = options.CwndMultiplier

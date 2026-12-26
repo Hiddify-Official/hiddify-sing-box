@@ -1,7 +1,9 @@
 package kcp
 
 import (
+	"errors"
 	"io"
+	"net"
 	"sync"
 
 	"github.com/xtls/xray-core/common/buf"
@@ -47,7 +49,19 @@ func NewRetryableWriter(writer SegmentWriter) SegmentWriter {
 }
 
 func (w *RetryableWriter) Write(seg Segment) error {
-	return retry.Timed(5, 100).On(func() error {
-		return w.writer.Write(seg)
+	//H: a closed socket stays closed. Each packet of the window waited half a second for it, with the session's
+	//H: lock held, so a session that ended with a full window kept it for minutes.
+	var closed error
+	err := retry.Timed(5, 100).On(func() error {
+		err := w.writer.Write(seg)
+		if errors.Is(err, net.ErrClosed) {
+			closed = err
+			return nil
+		}
+		return err
 	})
+	if closed != nil {
+		return closed
+	}
+	return err
 }
