@@ -69,11 +69,11 @@ func TestH_MASQUEFirstConnectionsWait(t *testing.T) {
 		}, outbound.Status
 	}
 	dial, status := start(serverPort)
-	require.Equal(t, adapter.StatusConnecting, status(), "the monitoring still sees that it is not up")
 	require.NoError(t, dial())
 	require.Equal(t, adapter.StatusReady, status())
 
-	dial, _ = start(hFreeTCPPort(t))
+	dial, status = start(hFreeTCPPort(t))
+	require.Equal(t, adapter.StatusConnecting, status(), "the monitoring still sees that it is not up")
 	started := time.Now()
 	require.ErrorContains(t, dial(), "not ready")
 	require.Less(t, time.Since(started), startwait.Limit+time.Second)
