@@ -3,7 +3,6 @@ package xhttp
 import (
 	"encoding/base64"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -72,7 +71,7 @@ func hUploadPayload(options *option.V2RayXHTTPOptions, request *http.Request, li
 		payload = slices.Concat(payload, data)
 	}
 	if takes(option.PlacementBody) {
-		data, err := io.ReadAll(io.LimitReader(request.Body, int64(limit)+1))
+		data, err := hReadPost(request.Body, request.ContentLength, limit+1)
 		if err != nil {
 			return nil, err
 		}
