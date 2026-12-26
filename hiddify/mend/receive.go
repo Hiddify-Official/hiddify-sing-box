@@ -114,7 +114,7 @@ func (r *receiving) begin(number uint32) {
 }
 
 func (r *receiving) data(number uint32, payload []byte) {
-	if len(payload) > MaxPayload {
+	if len(payload) > maxInner {
 		return
 	}
 	r.begin(number)

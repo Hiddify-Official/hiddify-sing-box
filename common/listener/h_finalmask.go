@@ -10,7 +10,7 @@ import (
 // hMask puts the udp masks of the inbound on its socket.
 func (l *Listener) hMask(conn net.PacketConn) (net.PacketConn, error) {
 	if l.listenOptions.FinalMask.IsEmpty() {
-		return conn, nil
+		return l.hMendUDP(conn)
 	}
 	masks, err := finalmask.Build(l.listenOptions.FinalMask)
 	if err != nil {
@@ -22,5 +22,6 @@ func (l *Listener) hMask(conn net.PacketConn) (net.PacketConn, error) {
 		conn.Close()
 		return nil, E.Cause(err, "finalmask")
 	}
-	return masked, nil
+	l.hPackets = masked
+	return l.hMendUDP(masked)
 }

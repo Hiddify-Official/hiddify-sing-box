@@ -100,6 +100,8 @@ type ListenOptions struct {
 	ProxyProtocolAcceptNoHeader bool `json:"proxy_protocol_accept_no_header,omitempty"`
 	// H: the udp masks are applied to the UDP socket of the protocol, as an Xray server does
 	FinalMask *FinalMaskOptions `json:"finalmask,omitempty"`
+	// H: as the outbound's, with the same password
+	Mend *MendOptions `json:"mend,omitempty"`
 	// Legacy inbound fields are rejected since sing-box 1.13.0.
 	//nolint:staticcheck
 	InboundOptions `schema:"omit"`

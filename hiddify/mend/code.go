@@ -50,7 +50,7 @@ func coefficient(seed uint16, number uint32) byte {
 	return byte((x>>32)%255) + 1
 }
 
-const symbolSize = lengthSize + MaxPayload
+const symbolSize = lengthSize + maxInner
 
 // symbol is a packet with its length ahead, or a combination of some.
 type symbol struct {
@@ -71,7 +71,7 @@ func (s *symbol) set(payload []byte) {
 
 func (s *symbol) payload() []byte {
 	n := int(binary.BigEndian.Uint16(s.data[:]))
-	if n > MaxPayload || lengthSize+n > s.size {
+	if n > maxInner || lengthSize+n > s.size {
 		return nil
 	}
 	return s.data[lengthSize : lengthSize+n]

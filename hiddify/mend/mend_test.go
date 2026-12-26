@@ -62,7 +62,7 @@ func TestH_Solver(t *testing.T) {
 		first := uint32(1<<32 - 60) // the numbers wrap
 		all := make([]*symbol, count)
 		for i := range all {
-			payload := make([]byte, 1+random.IntN(MaxPayload))
+			payload := make([]byte, 1+random.IntN(maxInner))
 			for j := range payload {
 				payload[j] = byte(random.Uint32())
 			}
@@ -211,7 +211,7 @@ func BenchmarkSend(b *testing.B) {
 			b.SetBytes(1350)
 			b.ReportAllocs()
 			for b.Loop() {
-				s.send(payload)
+				s.send(0, payload)
 			}
 		})
 	}

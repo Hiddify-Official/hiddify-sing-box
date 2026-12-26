@@ -66,11 +66,12 @@ func (s *sending) covers() int {
 	return min(windowMax, max(windowMin, int(4/s.rate)))
 }
 
-func (s *sending) send(payload []byte) error {
+func (s *sending) send(channel byte, payload []byte) error {
 	packet := packets.Get().(*[maxWire]byte)
 	defer packets.Put(packet)
 	binary.BigEndian.PutUint16(packet[headerSize:], uint16(time.Since(epoch).Milliseconds()))
-	n := timeSize + copy(packet[headerSize+timeSize:], payload)
+	packet[headerSize+timeSize] = channel
+	n := timeSize + 1 + copy(packet[headerSize+timeSize+1:], payload)
 	s.access.Lock()
 	defer s.access.Unlock()
 	number := s.next
@@ -79,7 +80,7 @@ func (s *sending) send(payload []byte) error {
 	if *slot == nil {
 		*slot = newSymbol()
 	}
-	(*slot).set(payload)
+	(*slot).set(packet[headerSize+timeSize : headerSize+n])
 	s.uncovered++
 	s.statPackets++
 	_, err := s.conn.PacketConn.WriteTo(s.sealer.seal(packet[:headerSize+n], kindData, number), s.to)

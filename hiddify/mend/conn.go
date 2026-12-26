@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sagernet/sing/common/buf"
@@ -24,7 +25,19 @@ type arrived struct {
 	from   net.Addr
 }
 
-// Conn is a UDP socket whose packets are mended. Both ends need one, with the same password.
+// Channels is how many flows of packets a Conn carries apart from one another between two ends.
+const Channels = 2
+
+type channel struct {
+	conn         *Conn
+	number       byte
+	used         atomic.Bool
+	queue        chan arrived
+	readDeadline pipe.Deadline
+}
+
+// Conn is a UDP socket whose packets are mended. Both ends need one, with the same password. Its packets are those of
+// Channel(0).
 type Conn struct {
 	net.PacketConn
 	sendKeys, receiveKeys *keys
@@ -34,12 +47,11 @@ type Conn struct {
 	sendings  map[netip.AddrPort]*sending
 	receivers map[uint64]*receiving
 
-	queue        chan arrived
-	readDeadline pipe.Deadline
-	readOnce     sync.Once
-	readErr      error
-	done         chan struct{}
-	closeOnce    sync.Once
+	channels  [Channels]channel
+	readOnce  sync.Once
+	readErr   error
+	done      chan struct{}
+	closeOnce sync.Once
 }
 
 // NewConn wraps conn. order is how long packets behind a gap wait for it to be filled, for a protocol that needs them in
@@ -56,12 +68,28 @@ func NewConn(conn net.PacketConn, password string, server bool, order time.Durat
 		_ = socket.SetReadBuffer(7 << 20)
 		_ = socket.SetWriteBuffer(7 << 20)
 	}
-	return &Conn{
+	c := &Conn{
 		PacketConn: conn, order: order, sendKeys: send, receiveKeys: receive,
 		sendings: make(map[netip.AddrPort]*sending), receivers: make(map[uint64]*receiving),
-		queue: make(chan arrived, queueSize), readDeadline: pipe.MakeDeadline(), done: make(chan struct{}),
-	}, nil
+		done: make(chan struct{}),
+	}
+	for i := range c.channels {
+		to := &c.channels[i]
+		to.conn, to.number, to.queue, to.readDeadline = c, byte(i), make(chan arrived, queueSize), pipe.MakeDeadline()
+	}
+	return c, nil
 }
+
+// Channel is one of the flows; closing it closes the Conn.
+func (c *Conn) Channel(number int) net.PacketConn {
+	c.channels[number].used.Store(true)
+	return &c.channels[number]
+}
+
+func (c *Conn) ReadFrom(p []byte) (int, net.Addr, error)   { return c.Channel(0).ReadFrom(p) }
+func (c *Conn) WriteTo(p []byte, to net.Addr) (int, error) { return c.Channel(0).WriteTo(p, to) }
+func (c *Conn) SetReadDeadline(t time.Time) error          { return c.Channel(0).SetReadDeadline(t) }
+func (c *Conn) SetDeadline(t time.Time) error              { return c.Channel(0).SetDeadline(t) }
 
 func addressOf(addr net.Addr) netip.AddrPort {
 	if udp, ok := addr.(*net.UDPAddr); ok {
@@ -91,11 +119,11 @@ func (c *Conn) sending(to net.Addr) *sending {
 
 // WriteTo sends p, which is mended on the way. A packet that is too large is dropped, as on a path it does not fit: MTU
 // discovery then finds the size.
-func (c *Conn) WriteTo(p []byte, to net.Addr) (int, error) {
+func (c *channel) WriteTo(p []byte, to net.Addr) (int, error) {
 	if len(p) > MaxPayload {
 		return len(p), nil
 	}
-	if err := c.sending(to).send(p); err != nil {
+	if err := c.conn.sending(to).send(c.number, p); err != nil {
 		return 0, err
 	}
 	return len(p), nil
@@ -167,19 +195,26 @@ func (c *Conn) readLoop() {
 	}
 }
 
-// pass gives a packet to the reader; like a socket, it drops what the reader does not take in time.
+// pass gives a packet to the reader of its channel; like a socket, it drops what the reader does not take in time.
 func (c *Conn) pass(payload []byte, from net.Addr) {
+	if len(payload) == 0 || int(payload[0]) >= Channels {
+		return
+	}
+	to := &c.channels[payload[0]]
+	if !to.used.Load() {
+		return
+	}
 	packet := buf.NewSize(len(payload))
-	_, _ = packet.Write(payload)
+	_, _ = packet.Write(payload[1:])
 	select {
-	case c.queue <- arrived{packet, from}:
+	case to.queue <- arrived{packet, from}:
 	default:
 		packet.Release()
 	}
 }
 
-func (c *Conn) ReadFrom(p []byte) (int, net.Addr, error) {
-	c.readOnce.Do(func() { go c.readLoop() })
+func (c *channel) ReadFrom(p []byte) (int, net.Addr, error) {
+	c.conn.readOnce.Do(func() { go c.conn.readLoop() })
 	select {
 	case a := <-c.queue:
 		n := copy(p, a.packet.Bytes())
@@ -194,16 +229,18 @@ func (c *Conn) ReadFrom(p []byte) (int, net.Addr, error) {
 		return n, a.from, nil
 	case <-c.readDeadline.Wait():
 		return 0, nil, os.ErrDeadlineExceeded
-	case <-c.done:
-		return 0, nil, c.readErr
+	case <-c.conn.done:
+		return 0, nil, c.conn.readErr
 	}
 }
 
-func (c *Conn) SetReadDeadline(t time.Time) error { c.readDeadline.Set(t); return nil }
-
-func (c *Conn) SetDeadline(t time.Time) error {
+func (c *channel) LocalAddr() net.Addr                { return c.conn.PacketConn.LocalAddr() }
+func (c *channel) Close() error                       { return c.conn.Close() }
+func (c *channel) SetReadDeadline(t time.Time) error  { c.readDeadline.Set(t); return nil }
+func (c *channel) SetWriteDeadline(t time.Time) error { return c.conn.PacketConn.SetWriteDeadline(t) }
+func (c *channel) SetDeadline(t time.Time) error {
 	c.readDeadline.Set(t)
-	return c.PacketConn.SetWriteDeadline(t)
+	return c.SetWriteDeadline(t)
 }
 
 // sweep forgets the sessions at rest. c.access is held; the receivers are only swept from the goroutine that reads.

@@ -48,7 +48,8 @@ const (
 	timeSize     = 2
 
 	maxWire    = 1452                                         // of UDP over IPv4 and IPv6 on an Ethernet path
-	MaxPayload = maxWire - overhead - repairHead - lengthSize // the time fits as well
+	maxInner   = maxWire - overhead - repairHead - lengthSize // the time fits as well
+	MaxPayload = maxInner - 1                                 // and the channel
 )
 
 var errAuth = errors.New("mend: not ours")
