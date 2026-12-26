@@ -4,6 +4,7 @@ import (
 	"net"
 	"strings"
 
+	"github.com/sagernet/sing-box/common/proxyproto"
 	"github.com/sagernet/sing-box/hiddify/finalmask"
 	E "github.com/sagernet/sing/common/exceptions"
 )
@@ -32,13 +33,22 @@ func (l *Listener) hMaskTCP(listener net.Listener) (net.Listener, error) {
 	if l.listenOptions.FinalMask.IsEmpty() {
 		return listener, nil
 	}
-	for i, mask := range l.listenOptions.FinalMask.TCP {
-		if strings.EqualFold(mask.Type, "proxy-protocol") {
+	options := *l.listenOptions.FinalMask
+	for i, mask := range options.TCP {
+		if !strings.EqualFold(mask.Type, "proxy-protocol") {
+			continue
+		}
+		if i != len(options.TCP)-1 {
 			listener.Close()
-			return nil, E.New("finalmask.tcp[", i, "] proxy-protocol: an inbound reads the header with proxy_protocol instead")
+			return nil, E.New("finalmask.tcp[", i, "] proxy-protocol: on an inbound it has to be the last mask, next to the socket")
+		}
+		// proxy_protocol, which also has the inbound know the client's address
+		options.TCP = options.TCP[:i]
+		if !l.listenOptions.ProxyProtocol && !l.listenOptions.ProxyProtocolAcceptNoHeader {
+			listener = proxyproto.NewListener(listener, false)
 		}
 	}
-	masks, err := finalmask.Build(l.listenOptions.FinalMask)
+	masks, err := finalmask.Build(&options)
 	if err != nil {
 		listener.Close()
 		return nil, E.Cause(err, "finalmask")
