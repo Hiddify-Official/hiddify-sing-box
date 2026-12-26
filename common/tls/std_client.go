@@ -164,6 +164,7 @@ func newSTDClient(ctx context.Context, logger logger.ContextLogger, serverAddres
 	for _, curve := range options.CurvePreferences {
 		tlsConfig.CurvePreferences = append(tlsConfig.CurvePreferences, tls.CurveID(curve))
 	}
+	hDefaultCurves(&tlsConfig) //H
 	var certificate []byte
 	if len(options.Certificate) > 0 {
 		certificate = []byte(strings.Join(options.Certificate, "\n"))
