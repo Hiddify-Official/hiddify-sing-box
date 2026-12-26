@@ -19,14 +19,11 @@ const hCloseLimit = 15 * time.Second
 // hDrainReader is the download of a packet-up connection.
 type hDrainReader struct {
 	io.ReadCloser
-	uploaded <-chan struct{} // closed when every upload has been answered or has failed; nil: not known
+	uploaded <-chan struct{} // closed when every upload has been answered or has failed
 	closed   atomic.Bool
 }
 
-func hNewDrainReader(reader io.ReadCloser, client DialerClient, uploaded <-chan struct{}) io.ReadCloser {
-	if client, ok := client.(*DefaultDialerClient); ok && client.httpVersion == "1.1" {
-		uploaded = nil // PostPacket returns when the upload is sent, its answer is read with the next one
-	}
+func hNewDrainReader(reader io.ReadCloser, uploaded <-chan struct{}) io.ReadCloser {
 	return &hDrainReader{ReadCloser: reader, uploaded: uploaded}
 }
 

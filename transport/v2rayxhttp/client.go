@@ -215,9 +215,9 @@ func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
 		uploadPipeWriter,
 		maxUploadSize,
 	}
-	ctx = context.WithoutCancel(ctx)                                 //H: the uploads belong to the conn, which outlives the dial context
-	uploaded = make(chan struct{})                                   //H
-	conn.reader = hNewDrainReader(conn.reader, httpClient, uploaded) //H
+	ctx = context.WithoutCancel(ctx)                     //H: the uploads belong to the conn, which outlives the dial context
+	uploaded = make(chan struct{})                       //H
+	conn.reader = hNewDrainReader(conn.reader, uploaded) //H
 	go func() {
 		var allPosts sync.WaitGroup //H
 		defer func() {              //H
@@ -451,7 +451,6 @@ func createHTTPClient(dest M.Socksaddr, dialer N.Dialer, options *option.V2RayXH
 			Transport: transport,
 		},
 		httpVersion:    httpVersion,
-		uploadRawPool:  &sync.Pool{},
 		dialUploadConn: dialContext,
 	}
 	trackConn = client.hTrack //H

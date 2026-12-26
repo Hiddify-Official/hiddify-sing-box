@@ -31,14 +31,12 @@ type DialerClient interface {
 
 // implements xhttp.DialerClient in terms of direct network connections
 type DefaultDialerClient struct {
-	options     *option.V2RayXHTTPBaseOptions
-	client      *http.Client
-	closed      atomic.Bool //H: set by stream goroutines, read by IsClosed
-	httpVersion string
-	// pool of net.Conn, created using dialUploadConn
-	uploadRawPool  *sync.Pool
+	options        *option.V2RayXHTTPBaseOptions
+	client         *http.Client
+	closed         atomic.Bool //H: set by stream goroutines, read by IsClosed
+	httpVersion    string
 	dialUploadConn func(ctxInner context.Context) (net.Conn, error)
-	hClientState   //H: see h_client_close.go
+	hClientState   //H: see h_client_close.go, h_upload_conn.go
 }
 
 func (c *DefaultDialerClient) IsClosed() bool {
@@ -228,52 +226,7 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url string, sessio
 		if err := req.WithContext(context.Background()).Write(requestBuff); err != nil { //H: a header the config got wrong was a panic
 			return err //H
 		} //H
-		var uploadConn any
-		var h1UploadConn *H1Conn
-		for {
-			uploadConn = c.hTakeWarm(ctx) //H: the connection dialled ahead, if there is one
-			if uploadConn == nil {        //H
-				uploadConn = c.uploadRawPool.Get()
-			} //H
-			newConnection := uploadConn == nil
-			if newConnection {
-				newConn, err := c.dialUploadConn(context.WithoutCancel(ctx))
-				if err != nil {
-					return err
-				}
-				h1UploadConn = NewH1Conn(newConn)
-				uploadConn = h1UploadConn
-			} else {
-				h1UploadConn = uploadConn.(*H1Conn)
-
-				// TODO: Replace 0 here with a config value later
-				// Or add some other condition for optimization purposes
-				if h1UploadConn.UnreadedResponsesCount > 0 {
-					resp, err := http.ReadResponse(h1UploadConn.RespBufReader, req)
-					if err != nil {
-						c.closed.Store(true) //H
-						return fmt.Errorf("error while reading response: %s", err.Error())
-					}
-					io.Copy(io.Discard, resp.Body)
-					defer resp.Body.Close()
-					if resp.StatusCode != 200 {
-						return fmt.Errorf("got non-200 error response code: %d", resp.StatusCode)
-					}
-				}
-			}
-			hGotConn(ctx) //H
-			_, err := h1UploadConn.Write(requestBuff.Bytes())
-			// if the write failed, we try another connection from
-			// the pool, until the write on a new connection fails.
-			// failed writes to a pooled connection are normal when
-			// the connection has been closed in the meantime.
-			if err == nil {
-				break
-			} else if newConnection {
-				return err
-			}
-		}
-		c.uploadRawPool.Put(uploadConn)
+		return c.hPostHTTP1(ctx, requestBuff.Bytes()) //H: h_upload_conn.go
 	}
 	return nil
 }

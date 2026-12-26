@@ -1,7 +1,6 @@
 package xhttp
 
 import (
-	"bufio"
 	"io"
 	"net"
 	"net/http"
@@ -78,19 +77,6 @@ func (c *splitConn) SetWriteDeadline(t time.Time) error {
 // NeedAdditionalReadDeadline makes callers wrap the conn for read deadlines, as for gRPC and HTTP
 func (c *splitConn) NeedAdditionalReadDeadline() bool {
 	return true
-}
-
-type H1Conn struct {
-	UnreadedResponsesCount int
-	RespBufReader          *bufio.Reader
-	net.Conn
-}
-
-func NewH1Conn(conn net.Conn) *H1Conn {
-	return &H1Conn{
-		RespBufReader: bufio.NewReader(conn),
-		Conn:          conn,
-	}
 }
 
 type httpServerConn struct {

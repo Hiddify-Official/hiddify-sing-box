@@ -20,10 +20,12 @@ func hDialerClient(t *testing.T, httpVersion string) *DefaultDialerClient {
 	t.Helper()
 	options := hOptions(t, `{"mode":"packet-up","path":"/xh"}`)
 	return &DefaultDialerClient{
-		options:       &options.V2RayXHTTPBaseOptions,
-		client:        &http.Client{Timeout: 5 * time.Second},
-		httpVersion:   httpVersion,
-		uploadRawPool: &sync.Pool{},
+		options:     &options.V2RayXHTTPBaseOptions,
+		client:      &http.Client{Timeout: 5 * time.Second},
+		httpVersion: httpVersion,
+		dialUploadConn: func(ctx context.Context) (net.Conn, error) {
+			return nil, net.ErrClosed
+		},
 	}
 }
 
@@ -50,16 +52,21 @@ func TestH_XHTTPOpenStreamReportsDialError(t *testing.T) {
 	require.True(t, client.IsClosed())
 }
 
-// On HTTP/2 and HTTP/3 a rejected upload (non-200) is an error, as in Xray.
+// A rejected upload (non-200) is an error, as in Xray.
 func TestH_XHTTPPostPacketReportsBadStatus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	defer server.Close()
-	client := hDialerClient(t, "2")
-	err := client.PostPacket(context.Background(), server.URL+"/xh/session/0", "session", "0", strings.NewReader("data"), 4)
-	require.ErrorContains(t, err, "403")
+	for _, version := range []string{"1.1", "2"} {
+		client := hDialerClient(t, version)
+		client.dialUploadConn = func(ctx context.Context) (net.Conn, error) {
+			return net.Dial("tcp", server.Listener.Addr().String())
+		}
+		err := client.PostPacket(context.Background(), server.URL+"/xh/session/0", "session", "0", strings.NewReader("data"), 4)
+		require.ErrorContains(t, err, "403", version)
+	}
 }
 
 // IsClosed may be read while a stream fails on another goroutine (run with -race).
